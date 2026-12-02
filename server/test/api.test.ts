@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { monthRange } from '../src/services/stats.js';
 
 const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
 let server: Server;
@@ -297,6 +298,25 @@ describe('leaderboard', () => {
     assert.equal(new Set(headline).size, headline.length);
     const monthly = await call('GET', '/api/leaderboard?period=month', { cookie: john.cookie });
     assert.equal(monthly.status, 200);
+  });
+
+  test('rejects impossible months and labels valid ones correctly', async () => {
+    for (const month of ['2026-13', '2026-00', '2026-1', 'nope']) {
+      const r = await call('GET', `/api/leaderboard?period=month&month=${month}`, { cookie: john.cookie });
+      assert.equal(r.status, 400, month);
+    }
+    const dec = await call('GET', '/api/leaderboard?period=month&month=2026-12', { cookie: john.cookie });
+    assert.equal(dec.status, 200);
+    assert.equal(dec.body.month, '2026-12');
+    const jan = await call('GET', '/api/leaderboard?period=month&month=2026-01', { cookie: john.cookie });
+    assert.equal(jan.status, 200);
+    assert.equal(jan.body.month, '2026-01');
+    assert.throws(() => monthRange('2026-13'), RangeError);
+    assert.throws(() => monthRange('2026-00'), RangeError);
+    const range = monthRange('2026-12');
+    assert.equal(range.label, '2026-12');
+    assert.equal(range.from.getMonth(), 11);
+    assert.equal(range.to.getFullYear(), 2027);
   });
 });
 

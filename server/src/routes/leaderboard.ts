@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { forbidden, pageMeta, paginate, paginationSchema, parse } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
-import { assignTitles, monthRange, statsForUsers } from '../services/stats.js';
+import { assignTitles, MONTH_RE, monthRange, statsForUsers } from '../services/stats.js';
 import { POINTS } from '../services/bounty.js';
 
 export const leaderboardRouter = Router();
@@ -12,7 +12,7 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
   const q = parse(
     z.object({
       period: z.enum(['all', 'month']).default('all'),
-      month: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+      month: z.string().regex(MONTH_RE, 'month must be YYYY-MM with a month from 01 to 12').optional(),
     }),
     req.query,
   );

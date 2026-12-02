@@ -14,7 +14,11 @@ import {
   parse,
   publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin } from '../middleware/auth.js';
+import {
+  canAdministerInvestigation,
+  canDeleteNote,
+  canManageInvestigation,
+} from '../lib/policies.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty } from '../services/bounty.js';
 
@@ -54,12 +58,6 @@ const listInclude = {
   createdBy: { select: publicUserSelect },
   _count: { select: { notes: true } },
 } satisfies Prisma.InvestigationInclude;
-
-/** Admin, the case creator, or the assigned investigator may manage a case. */
-function canManage(req: Express.Request, inv: { createdById: number; investigatorId: number | null }) {
-  const me = req.user!;
-  return me.role === 'ADMIN' || inv.createdById === me.id || inv.investigatorId === me.id;
-}
 
 investigationsRouter.get('/', async (req, res) => {
   const q = parse(
@@ -106,7 +104,7 @@ investigationsRouter.get('/:id', async (req, res) => {
     },
   });
   if (!investigation) throw notFound('Investigation');
-  res.json({ investigation, canManage: canManage(req, investigation) });
+  res.json({ investigation, canManage: canManageInvestigation(req.user!, investigation) });
 });
 
 async function assertInvestigator(id: number | null | undefined) {
@@ -146,11 +144,11 @@ investigationsRouter.patch('/:id', async (req, res) => {
   const me = req.user!;
   const existing = await prisma.investigation.findUnique({ where: { id } });
   if (!existing) throw notFound('Investigation');
-  if (!canManage(req, existing)) {
+  if (!canManageInvestigation(me, existing)) {
     throw forbidden('Only the assigned investigator, the case creator or an administrator can update this case');
   }
   const reassigning = data.investigatorId !== undefined && data.investigatorId !== existing.investigatorId;
-  if (reassigning && !(isAdmin(req) || existing.createdById === me.id)) {
+  if (reassigning && !canAdministerInvestigation(me, existing)) {
     throw forbidden('Only the case creator or an administrator can reassign the investigator');
   }
   if (reassigning) await assertInvestigator(data.investigatorId);
@@ -203,7 +201,7 @@ investigationsRouter.delete('/:id', async (req, res) => {
   const me = req.user!;
   const existing = await prisma.investigation.findUnique({ where: { id } });
   if (!existing) throw notFound('Investigation');
-  if (!(isAdmin(req) || existing.createdById === me.id)) {
+  if (!canAdministerInvestigation(me, existing)) {
     throw forbidden('Only the case creator or an administrator can delete this case');
   }
   await prisma.$transaction(async (tx) => {
@@ -252,7 +250,7 @@ investigationsRouter.delete('/:id/notes/:noteId', async (req, res) => {
   const noteId = getId(req, 'noteId');
   const note = await prisma.investigationNote.findFirst({ where: { id: noteId, investigationId: id } });
   if (!note) throw notFound('Note');
-  if (note.authorId !== req.user!.id && !isAdmin(req)) throw forbidden('You can only delete your own notes');
+  if (!canDeleteNote(req.user!, note)) throw forbidden('You can only delete your own notes');
   await prisma.investigationNote.delete({ where: { id: noteId } });
   res.status(204).end();
 });

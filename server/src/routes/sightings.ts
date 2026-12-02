@@ -13,7 +13,8 @@ import {
   paginationSchema,
   parse,
 } from '../lib/http.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
+import { canEditSighting } from '../lib/policies.js';
+import { requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { revokeBounty } from '../services/bounty.js';
@@ -115,9 +116,12 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const me = req.user!;
   const existing = await prisma.sighting.findUnique({ where: { id } });
   if (!existing) throw notFound('Sighting');
-  if (!isAdmin(req)) {
-    if (existing.reporterId !== me.id) throw forbidden('You can only edit your own sightings');
-    if (existing.status !== 'PENDING') throw forbidden('Sightings can only be edited while pending review');
+  if (!canEditSighting(me, existing)) {
+    throw forbidden(
+      existing.reporterId !== me.id
+        ? 'You can only edit your own sightings'
+        : 'Sightings can only be edited while pending review',
+    );
   }
   const newPhoto = publicUrlFor(req.file);
   const sighting = await prisma.$transaction(async (tx) => {
@@ -159,9 +163,12 @@ sightingsRouter.delete('/:id', async (req, res) => {
   const me = req.user!;
   const existing = await prisma.sighting.findUnique({ where: { id }, include: { poster: true } });
   if (!existing) throw notFound('Sighting');
-  if (!isAdmin(req)) {
-    if (existing.reporterId !== me.id) throw forbidden('You can only delete your own sightings');
-    if (existing.status !== 'PENDING') throw forbidden('Reviewed sightings can only be deleted by an administrator');
+  if (!canEditSighting(me, existing)) {
+    throw forbidden(
+      existing.reporterId !== me.id
+        ? 'You can only delete your own sightings'
+        : 'Reviewed sightings can only be deleted by an administrator',
+    );
   }
   await prisma.$transaction(async (tx) => {
     if (existing.status === 'VERIFIED') {

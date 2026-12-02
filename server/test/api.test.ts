@@ -133,6 +133,7 @@ describe('posters, sightings & the bounty ledger', () => {
     const r = await call('POST', '/api/posters', { cookie: john.cookie, form: fd });
     assert.equal(r.status, 400);
     assert.ok(r.body.details.bounty && r.body.details.targetName);
+    assert.deepEqual(r.body.details.targetName, ['Target name is required']);
   });
 
   test('a non-image upload is rejected even with an image MIME type', async () => {
@@ -213,6 +214,14 @@ describe('posters, sightings & the bounty ledger', () => {
     assert.equal(await points(mei.user.id), before + 50);
   });
 
+  test('a partial poster update does not reset status to its default', async () => {
+    const fd = new FormData();
+    fd.append('reason', 'Eight staplers missing.');
+    const r = await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await prisma.wantedPoster.findUniqueOrThrow({ where: { id: posterId } })).status, 'CAPTURED');
+  });
+
   test('rejecting a previously verified sighting revokes its 20 points', async () => {
     const before = await points(mei.user.id);
     await call('POST', `/api/sightings/${sightingId}/review`, { cookie: marshal.cookie, json: { status: 'REJECTED', note: 'On reflection, no.' } });
@@ -246,6 +255,10 @@ describe('investigations', () => {
     await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { status: 'OPEN' } });
     await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { status: 'SOLVED' } });
     assert.equal(await points(john.user.id), before + 100);
+
+    // a partial update must not reset status to the create-time default
+    await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { title: 'Renamed case' } });
+    assert.equal((await prisma.investigation.findUniqueOrThrow({ where: { id } })).status, 'SOLVED');
 
     const logs = await prisma.activityLog.count({ where: { entityType: 'INVESTIGATION', entityId: id } });
     assert.ok(logs >= 4, 'activity is logged');

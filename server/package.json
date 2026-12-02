@@ -29,7 +29,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.8",
@@ -41,5 +41,11 @@
     "prisma": "^6.19.0",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "^3.22.6",
+      "deepmerge-ts": "^8.0.2"
+    }
   }
 }

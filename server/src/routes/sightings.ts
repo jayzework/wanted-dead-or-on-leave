@@ -27,7 +27,7 @@ const createSchema = z.object({
   posterId: z.coerce.number().int().positive(),
   location: z.string().trim().min(1, 'Location is required').max(160),
   seenAt: z.coerce
-    .date({ errorMap: () => ({ message: 'A valid date and time is required' }) })
+    .date({ error: 'A valid date and time is required' })
     .refine(notInFuture, 'Sightings cannot be in the future (no fortune tellers allowed)'),
   description: z.string().trim().min(1, 'Description is required').max(2000),
 });

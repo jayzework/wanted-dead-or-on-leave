@@ -133,7 +133,7 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
       └─< ActivityLog (actor, set null)
 ```
 
-- **Users are never hard-deleted.** They are deactivated, which keeps history intact. Their authored records use `onDelete: Restrict`.
+- **Users are never hard-deleted.** They are deactivated, which keeps history intact. Their authored records use `onDelete: Restrict`. When users delete their own account, the row is anonymised instead (see [docs/PRIVACY.md](docs/PRIVACY.md)).
 - **Deleting a poster** cascades to its sightings, investigations and notes. Its creation points are revoked, so posters can't be farmed for points.
 - **Points are not stored on the user.** Totals and leaderboard counts are aggregated from the `BountyTransaction` ledger, so they can't drift.
 - **Indexes** cover the filters used: status columns, foreign keys, `createdAt` / `updatedAt`, `bounty`, and `(actorId, createdAt)` on the activity log.
@@ -147,6 +147,10 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 - Uploads are limited to an image MIME whitelist, verified by magic bytes, capped in size, and saved under random filenames. Files are served with `nosniff` and a locked-down CSP, and failed requests clean up their upload.
 - `helmet` security headers, CORS limited to `CLIENT_ORIGIN`, and rate limiting on login and the API as a whole.
 - Guard rails: admins can't verify their own sightings, demote or deactivate themselves, or remove the last active admin.
+
+### Privacy
+
+See [docs/PRIVACY.md](docs/PRIVACY.md) (also shown in the app at `/privacy`, linked from the login screen) for what is stored, who can see it and how long it is kept. Users can download their data and delete their account from **My Profile**, and activity-log entries are pruned after `ACTIVITY_RETENTION_DAYS`.
 
 ### Testing
 
@@ -174,3 +178,4 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 | `NODE_ENV` | `development` | `production` enables Secure cookies and serves `client/dist` |
 | `MAX_UPLOAD_MB` | `3` | Upload size limit |
 | `SEED_PASSWORD` | `Howdy123!` | Password for the seeded demo users |
+| `ACTIVITY_RETENTION_DAYS` | `180` | Activity-log entries older than this are deleted on start and daily (`0` keeps them forever) |

@@ -20,4 +20,6 @@ export const config = {
   isProd: process.env.NODE_ENV === 'production',
   maxUploadBytes: Number(process.env.MAX_UPLOAD_MB ?? 3) * 1024 * 1024,
   cookieName: 'wanted_session',
+  // Activity-log entries older than this are pruned daily. 0 disables pruning.
+  activityRetentionDays: Math.max(0, Number(process.env.ACTIVITY_RETENTION_DAYS ?? 180) || 0),
 };

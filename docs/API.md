@@ -90,6 +90,8 @@ Enums: `status` is one of `WANTED`, `MISSING`, `LOCATED`, `CAPTURED`, `CASE_CLOS
 | GET | `/users/:id/activity` | self or ⭐ | That user's activity history, paginated. |
 | PATCH | `/users/me` | 👤 | **multipart**: `displayName?`, `email?`, `bio?`, `avatar?`. |
 | POST | `/users/me/password` | 👤 | `{ currentPassword, newPassword }`. |
+| GET | `/users/me/export` | 👤 | Download your own data as JSON (account, content you created, posters linked to you, bounty ledger, achievements, activity). |
+| DELETE | `/users/me` | 👤 | `{ password }`. Deletes your account by anonymising it and erasing your activity entries; see [PRIVACY.md](PRIVACY.md). The last active admin can't do this. |
 
 ## Activity log
 

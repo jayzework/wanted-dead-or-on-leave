@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ import {
   paginationSchema,
   parse,
 } from '../lib/http.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
+import { clearSessionCookie, isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { statsForUsers } from '../services/stats.js';
@@ -99,6 +100,90 @@ usersRouter.post('/me/password', async (req, res) => {
     where: { id: me.id },
     data: { passwordHash: await bcrypt.hash(newPassword, 12) },
   });
+  res.json({ ok: true });
+});
+
+// ---------- Privacy: self-service export & account deletion (see docs/PRIVACY.md) ----------
+
+usersRouter.get('/me/export', async (req, res) => {
+  const id = req.user!.id;
+  const [user, postersCreated, sightingsReported, investigationsCreated, investigationsAssigned, notes, bountyTransactions, achievements, activity] =
+    await Promise.all([
+      prisma.user.findUniqueOrThrow({ where: { id }, select: { ...userSelect, updatedAt: true } }),
+      prisma.wantedPoster.findMany({ where: { createdById: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.sighting.findMany({ where: { reporterId: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.investigation.findMany({ where: { createdById: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.investigation.findMany({ where: { investigatorId: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.investigationNote.findMany({ where: { authorId: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.bountyTransaction.findMany({ where: { userId: id }, orderBy: { createdAt: 'asc' } }),
+      prisma.userAchievement.findMany({ where: { userId: id }, include: { achievement: true }, orderBy: { awardedAt: 'asc' } }),
+      prisma.activityLog.findMany({ where: { actorId: id }, orderBy: { createdAt: 'asc' } }),
+    ]);
+  const postersAboutMe = await prisma.wantedPoster.findMany({ where: { targetUserId: id }, orderBy: { createdAt: 'asc' } });
+  res.setHeader('Content-Disposition', `attachment; filename="wanted-export-${user.username}.json"`);
+  res.json({
+    exportedAt: new Date().toISOString(),
+    user,
+    postersCreated,
+    postersAboutMe,
+    sightingsReported,
+    investigationsCreated,
+    investigationsAssigned,
+    notes,
+    bountyTransactions,
+    achievements,
+    activity,
+  });
+});
+
+const deleteSchema = z.object({ password: z.string().min(1, 'Password is required').max(200) });
+
+/**
+ * Deletes the caller's account by anonymising it. The user row is kept (posters,
+ * sightings, notes and the bounty ledger reference it with onDelete: Restrict),
+ * but every personal field is scrubbed, the password is made unusable, the
+ * account is deactivated and the user's own activity-log entries are erased.
+ */
+usersRouter.delete('/me', async (req, res) => {
+  const { password: pw } = parse(deleteSchema, req.body ?? {});
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+  if (!(await bcrypt.compare(pw, me.passwordHash))) throw badRequest('Password is incorrect');
+  if (me.role === 'ADMIN') {
+    const admins = await prisma.user.count({ where: { role: 'ADMIN', isActive: true } });
+    if (admins <= 1) throw badRequest('You are the last active administrator. Promote someone else first.');
+  }
+
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: me.id },
+      data: {
+        username: `deleted-${me.id}`,
+        email: `deleted-${me.id}@deleted.invalid`,
+        displayName: 'Former Deputy',
+        bio: null,
+        avatarUrl: null,
+        lastLoginAt: null,
+        isActive: false,
+        role: 'MEMBER',
+        passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12),
+      },
+    });
+    // Posters stay (they are about a name, not an account) but no longer link to this account.
+    await tx.wantedPoster.updateMany({ where: { targetUserId: me.id }, data: { targetUserId: null } });
+    // Activity messages embed display names, so remove the user's own entries and those about their account.
+    await tx.activityLog.deleteMany({
+      where: { OR: [{ actorId: me.id }, { entityType: 'USER', entityId: me.id }] },
+    });
+    await logActivity(tx, {
+      actorId: null,
+      action: 'USER_ANONYMISED',
+      entityType: 'USER',
+      entityId: me.id,
+      message: 'A deputy handed in their badge (account deleted and anonymised)',
+    });
+  });
+  await removeUpload(me.avatarUrl);
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 

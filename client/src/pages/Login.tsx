@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
@@ -112,6 +112,11 @@ export function LoginPage() {
         </p>
         <p className="mt-2 text-center text-xs text-parchment-300/70">
           All characters and accusations are fictional. No deputies were harmed.
+        </p>
+        <p className="mt-2 text-center text-xs">
+          <Link to="/privacy" className="text-parchment-200 underline hover:text-gold-300">
+            Privacy notice
+          </Link>
         </p>
       </div>
     </div>

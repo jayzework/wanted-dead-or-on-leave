@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { Avatar, RoleBadge } from './ui';
+import { useDialog } from '../lib/useDialog';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: '🏠', end: true },
@@ -23,7 +24,21 @@ export function Layout() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+
   useEffect(() => setOpen(false), [location.pathname]);
+  useDialog(drawer, { open, onClose: () => setOpen(false), returnFocus: menuButton });
+
+  // The drawer is lg:hidden; close it if the viewport grows past lg so the page isn't left inert.
+  useEffect(() => {
+    if (!open) return;
+    const mq = window.matchMedia('(min-width: 64rem)');
+    const onChange = () => mq.matches && setOpen(false);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [open]);
 
   const doLogout = async () => {
     if (!(await confirm({ title: 'Ride off into the sunset?', message: 'You will be logged out of the sheriff’s office.', confirmLabel: 'Log out' }))) return;
@@ -99,7 +114,14 @@ export function Layout() {
 
       {/* Mobile top bar + drawer */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-saddle-700 bg-saddle-950/95 px-4 py-3 backdrop-blur lg:hidden">
-        <button className="rounded-lg p-2 text-parchment-100 hover:bg-saddle-800" onClick={() => setOpen(true)} aria-label="Open menu">
+        <button
+          ref={menuButton}
+          className="rounded-lg p-2 text-parchment-100 hover:bg-saddle-800"
+          onClick={() => setOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+        >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
@@ -110,7 +132,17 @@ export function Layout() {
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 animate-fade-in bg-saddle-950/70" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-fade-in border-r border-saddle-700 bg-saddle-950">{sidebar}</aside>
+          <aside
+            ref={drawer}
+            id="mobile-nav"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Main menu"
+            tabIndex={-1}
+            className="absolute inset-y-0 left-0 w-72 animate-fade-in border-r border-saddle-700 bg-saddle-950 outline-none"
+          >
+            {sidebar}
+          </aside>
         </div>
       )}
 

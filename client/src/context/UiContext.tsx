@@ -79,7 +79,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <button className="btn-ghost" onClick={() => close(false)}>
             Cancel
           </button>
-          <button className={dialog?.danger ? 'btn-danger' : 'btn-primary'} onClick={() => close(true)} autoFocus>
+          <button className={dialog?.danger ? 'btn-danger' : 'btn-primary'} onClick={() => close(true)} data-autofocus>
             {dialog?.confirmLabel ?? 'Confirm'}
           </button>
         </div>

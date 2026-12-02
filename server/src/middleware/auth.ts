@@ -80,3 +80,9 @@ export function requireRole(...roles: Role[]) {
 }
 
 export const isAdmin = (req: Request) => req.user?.role === 'ADMIN';
+
+/** The signed-in user for a request behind `requireAuth`; throws 401 if there is none. */
+export function currentUser(req: Request): AuthUser {
+  if (!req.user) throw new HttpError(401, 'Not authenticated');
+  return req.user;
+}

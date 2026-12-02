@@ -13,7 +13,7 @@ import {
   publicUserSelect,
 } from '../lib/http.js';
 import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
-import { isAdmin } from '../middleware/auth.js';
+import { currentUser, isAdmin } from '../middleware/auth.js';
 import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bounty.js';
@@ -121,7 +121,7 @@ postersRouter.get('/:id', async (req, res) => {
 
 postersRouter.post('/', imageUpload('photo'), async (req, res) => {
   const data = parse(posterSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const poster = await prisma.$transaction(async (tx) => {
     const p = await tx.wantedPoster.create({
       data: {
@@ -154,7 +154,7 @@ postersRouter.post('/', imageUpload('photo'), async (req, res) => {
 postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const id = getId(req);
   const { removePhoto, ...data } = parse(updateSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
   if (existing.createdById !== me.id && !isAdmin(req)) {
@@ -204,7 +204,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
 
 postersRouter.delete('/:id', async (req, res) => {
   const id = getId(req);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
   if (existing.createdById !== me.id && !isAdmin(req)) {

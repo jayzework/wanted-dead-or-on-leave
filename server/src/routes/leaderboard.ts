@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { forbidden, idParam, paginationSchema, parse, publicUserSelect } from '../lib/http.js';
 import { paged } from '../lib/prismaHelpers.js';
-import { isAdmin } from '../middleware/auth.js';
+import { currentUser, isAdmin } from '../middleware/auth.js';
 import { assignTitles, monthRange, statsForUsers } from '../services/stats.js';
 import { POINTS } from '../services/bounty.js';
 
@@ -57,8 +57,9 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
 
 leaderboardRouter.get('/bounty/transactions', async (req, res) => {
   const q = parse(paginationSchema.extend({ userId: idParam.optional() }), req.query);
-  const userId = q.userId ?? req.user!.id;
-  if (userId !== req.user!.id && !isAdmin(req)) throw forbidden('You can only view your own bounty history');
+  const me = currentUser(req);
+  const userId = q.userId ?? me.id;
+  if (userId !== me.id && !isAdmin(req)) throw forbidden('You can only view your own bounty history');
   const where = { userId };
   res.json(
     await paged(

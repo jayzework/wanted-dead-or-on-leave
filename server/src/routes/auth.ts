@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { HttpError, parse, publicUserSelect } from '../lib/http.js';
-import { clearSessionCookie, requireAuth, setSessionCookie, signSession } from '../middleware/auth.js';
+import { clearSessionCookie, currentUser, requireAuth, setSessionCookie, signSession } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 
 export const authRouter = Router();
@@ -64,7 +64,7 @@ authRouter.post('/logout', (_req, res) => {
 
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUniqueOrThrow({
-    where: { id: req.user!.id },
+    where: { id: currentUser(req).id },
     select: { ...publicUserSelect, email: true, bio: true },
   });
   res.json({ user });

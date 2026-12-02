@@ -15,7 +15,7 @@ import {
   publicUserSelect,
 } from '../lib/http.js';
 import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
+import { currentUser, isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, revokeBounty } from '../services/bounty.js';
@@ -84,7 +84,7 @@ sightingsRouter.get('/:id', async (req, res) => {
 
 sightingsRouter.post('/', imageUpload('photo'), async (req, res) => {
   const data = parse(createSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const poster = await prisma.wantedPoster.findUnique({ where: { id: data.posterId } });
   if (!poster) throw notFound('Wanted poster');
   if (poster.status === 'CASE_CLOSED') throw badRequest('That case is closed — no new sightings accepted');
@@ -109,7 +109,7 @@ sightingsRouter.post('/', imageUpload('photo'), async (req, res) => {
 sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const id = getId(req);
   const { removePhoto, ...data } = parse(updateSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id } });
   if (!existing) throw notFound('Sighting');
   if (!isAdmin(req)) {
@@ -140,7 +140,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
 sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
   const id = getId(req);
   const { status, note } = parse(reviewSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id }, include: { poster: true } });
   if (!existing) throw notFound('Sighting');
   if (existing.reporterId === me.id && status === 'VERIFIED') {
@@ -206,7 +206,7 @@ sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
 
 sightingsRouter.delete('/:id', async (req, res) => {
   const id = getId(req);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id }, include: { poster: true } });
   if (!existing) throw notFound('Sighting');
   if (!isAdmin(req)) {

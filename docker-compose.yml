@@ -1,18 +1,21 @@
+# Local development only -- do not use this file to run Postgres in production.
+# Credentials come from the root .env file (copy .env.example to .env).
 services:
   db:
     image: postgres:16-alpine
     container_name: wanted-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: wanted
-      POSTGRES_PASSWORD: wanted
-      POSTGRES_DB: wanted
+      POSTGRES_USER: ${POSTGRES_USER:-wanted}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example to .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-wanted}
     ports:
-      - "5433:5432"
+      # Loopback only: not reachable from other machines on the network.
+      - "127.0.0.1:5433:5432"
     volumes:
       - wanted-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U wanted -d wanted"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 10

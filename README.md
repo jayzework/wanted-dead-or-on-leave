@@ -30,6 +30,8 @@ It looks like a Wild West sheriff's office crossed with a detective's evidence b
 
 **Prerequisites:** Node.js 20+ and Docker (for PostgreSQL). If you already run Postgres yourself, skip `db:up` and point `DATABASE_URL` at your server.
 
+> `docker-compose.yml` is for **local development only**: it binds Postgres to `127.0.0.1:5433` and reads its password from the root `.env` file (gitignored). Don't use it as-is on a shared or public server.
+
 ```bash
 # 1. Install all dependencies (root, server, client)
 npm run setup
@@ -39,7 +41,10 @@ cp server/.env.example server/.env
 #    then set JWT_SECRET to a long random value:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
-# 3. Start PostgreSQL (docker compose, port 5433)
+# 3. Start PostgreSQL (docker compose, 127.0.0.1:5433)
+cp .env.example .env
+#    then set POSTGRES_PASSWORD in .env, and put the same password
+#    into DATABASE_URL in server/.env
 npm run db:up
 
 # 4. Create the schema and load the demo data

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, api, toFormData } from '../api/client';
 import type { ActivityLog, Achievement, BountyTransaction, Paged, User, UserStats } from '../api/types';
 import { ActivityFeed } from '../components/ActivityFeed';
@@ -28,6 +28,7 @@ export function ProfilePage() {
   const [actPage, setActPage] = useState(1);
   const [editOpen, setEditOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data, error, loading, reload } = useApi(() => api.get<ProfileData>(`/users/${userId}`), [userId]);
   const catalog = useApi(() => api.get<{ items: Achievement[] }>('/achievements'), []);
@@ -155,6 +156,27 @@ export function ProfilePage() {
       </div>
 
       {isMe && (
+        <div className="card p-6">
+          <h2 className="heading-western text-lg">Your data</h2>
+          <p className="mt-1 text-sm text-ink-soft">
+            Download everything the app stores about you, or delete your account. See the{' '}
+            <Link to="/privacy" className="underline">
+              privacy notice
+            </Link>{' '}
+            for details.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href="/api/users/me/export" download className="btn-secondary btn-sm">
+              📦 Download my data
+            </a>
+            <button className="btn-danger btn-sm" onClick={() => setDeleteOpen(true)}>
+              🗑️ Delete my account
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isMe && (
         <>
           <EditProfileModal
             open={editOpen}
@@ -168,6 +190,7 @@ export function ProfilePage() {
             }}
           />
           <PasswordModal open={pwOpen} onClose={() => setPwOpen(false)} />
+          <DeleteAccountModal open={deleteOpen} onClose={() => setDeleteOpen(false)} />
         </>
       )}
     </div>
@@ -269,6 +292,53 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
           </button>
           <button className="btn-primary" disabled={saving || !current || !next}>
             {saving && <Spinner />} Change password
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function DeleteAccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { logout } = useAuth();
+  const { toast } = useUi();
+  const navigate = useNavigate();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      await api.del('/users/me', { password });
+      await logout();
+      toast('Your badge has been handed in. Your account was deleted.');
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete your account');
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Delete your account" size="sm">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="text-sm text-ink-soft">
+          Your name, email, bio, photo and activity history will be removed and you will be logged out for good. Posters, sightings and notes you
+          wrote stay, credited to “Former Deputy”, so delete any you want gone first. This cannot be undone.
+        </p>
+        {error && <div className="rounded border border-rust-600/40 bg-rust-600/10 px-3 py-2 text-sm text-rust-600">{error}</div>}
+        <Field label="Confirm with your password">
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </Field>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn-danger" disabled={saving || !password}>
+            {saving && <Spinner />} Delete my account
           </button>
         </div>
       </form>

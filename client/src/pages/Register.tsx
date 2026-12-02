@@ -121,6 +121,13 @@ export function RegisterPage() {
             </Field>
           </div>
           <p className="text-xs text-ink-soft">The new user can change this from My Profile → Change password after signing in.</p>
+          <p className="text-xs text-ink-soft">
+            Registering someone stores their name, username and email. Point them to the{' '}
+            <Link to="/privacy" className="underline">
+              privacy notice
+            </Link>
+            , which explains what the app keeps and how they can export or delete it.
+          </p>
         </section>
 
         <section className="border-t border-dashed border-parchment-400 pt-5">

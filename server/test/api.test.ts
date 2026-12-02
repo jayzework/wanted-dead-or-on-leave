@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { pruneActivityLog } from '../src/services/retention.js';
 
 const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
 let server: Server;
@@ -283,6 +284,62 @@ describe('user management', () => {
       json: { username: 'weak', email: 'weak@wanted.example', displayName: 'Weak', password: 'short' },
     });
     assert.equal(r.status, 400);
+  });
+});
+
+describe('privacy: export, account deletion & retention', () => {
+  test('a user can export their own data as JSON', async () => {
+    const r = await call('GET', '/api/users/me/export', { cookie: john.cookie });
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-disposition')!, /attachment/);
+    assert.equal(r.body.user.id, john.user.id);
+    assert.equal(r.body.user.passwordHash, undefined);
+    for (const key of ['postersCreated', 'sightingsReported', 'notes', 'bountyTransactions', 'achievements', 'activity']) {
+      assert.ok(Array.isArray(r.body[key]), key);
+    }
+    assert.ok(r.body.activity.every((a: { actorId: number }) => a.actorId === john.user.id));
+    assert.equal((await call('GET', '/api/users/me/export')).status, 401);
+  });
+
+  test('deleting an account requires the password and anonymises the user', async () => {
+    const created = await call('POST', '/api/users', {
+      cookie: admin.cookie,
+      json: { username: 'leaver', email: 'leaver@wanted.example', displayName: 'Lee Ver', password: 'Password1', bio: 'bye' },
+    });
+    assert.equal(created.status, 201);
+    const id = created.body.user.id as number;
+    const leaver = await login('leaver', 'Password1');
+    await prisma.wantedPoster.updateMany({ where: { id: (await prisma.wantedPoster.findFirstOrThrow()).id }, data: { targetUserId: id } });
+
+    assert.equal((await call('DELETE', '/api/users/me', { cookie: leaver.cookie, json: { password: 'wrong' } })).status, 400);
+    assert.equal((await call('DELETE', '/api/users/me', { cookie: leaver.cookie, json: {} })).status, 400);
+
+    const r = await call('DELETE', '/api/users/me', { cookie: leaver.cookie, json: { password: 'Password1' } });
+    assert.equal(r.status, 200);
+    const row = await prisma.user.findUniqueOrThrow({ where: { id } });
+    assert.equal(row.isActive, false);
+    assert.equal(row.username, `deleted-${id}`);
+    assert.equal(row.displayName, 'Former Deputy');
+    assert.equal(row.bio, null);
+    assert.ok(!row.email.includes('leaver'));
+    assert.equal(await prisma.wantedPoster.count({ where: { targetUserId: id } }), 0);
+    const logs = await prisma.activityLog.findMany({ where: { OR: [{ actorId: id }, { entityType: 'USER', entityId: id }] } });
+    assert.ok(logs.every((l) => l.actorId === null && !l.message.includes('Lee Ver')));
+
+    assert.equal((await call('GET', '/api/auth/me', { cookie: leaver.cookie })).status, 401);
+    assert.equal((await call('POST', '/api/auth/login', { json: { identifier: 'leaver', password: 'Password1' } })).status, 401);
+  });
+
+  test('activity entries older than the retention period are pruned', async () => {
+    const old = await prisma.activityLog.create({
+      data: { action: 'USER_LOGGED_IN', entityType: 'USER', message: 'ancient login', createdAt: new Date(Date.now() - 400 * 86_400_000) },
+    });
+    const recent = await prisma.activityLog.create({ data: { action: 'USER_LOGGED_IN', entityType: 'USER', message: 'recent login' } });
+    assert.equal(await pruneActivityLog(prisma, 0), 0, '0 disables pruning');
+    assert.ok(await prisma.activityLog.findUnique({ where: { id: old.id } }));
+    assert.ok((await pruneActivityLog(prisma, 180)) >= 1);
+    assert.equal(await prisma.activityLog.findUnique({ where: { id: old.id } }), null);
+    assert.ok(await prisma.activityLog.findUnique({ where: { id: recent.id } }));
   });
 });
 

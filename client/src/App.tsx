@@ -16,6 +16,7 @@ import { UsersPage } from './pages/Users';
 import { RegisterPage } from './pages/Register';
 import { ProfilePage } from './pages/Profile';
 import { ActivityPage } from './pages/Activity';
+import { PrivacyPage } from './pages/Privacy';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -61,6 +62,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route
         element={
           <RequireAuth>

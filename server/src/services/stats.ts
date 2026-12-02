@@ -54,11 +54,20 @@ export async function statsForUsers(
   return [...map.values()];
 }
 
+/** A calendar month as `YYYY-MM`, with the month restricted to 01-12. */
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Date range for a `YYYY-MM` month (defaults to the current month).
+ * Throws a RangeError for anything that is not a real month, rather than
+ * letting `Date` silently overflow (e.g. 2026-13 -> January 2027).
+ */
 export function monthRange(month?: string): { from: Date; to: Date; label: string } {
   const now = new Date();
   let y = now.getFullYear();
   let m = now.getMonth();
-  if (month && /^\d{4}-\d{2}$/.test(month)) {
+  if (month !== undefined) {
+    if (!MONTH_RE.test(month)) throw new RangeError(`Invalid month: ${month}`);
     y = Number(month.slice(0, 4));
     m = Number(month.slice(5, 7)) - 1;
   }

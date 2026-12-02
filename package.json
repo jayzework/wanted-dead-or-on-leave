@@ -13,9 +13,21 @@
     "build": "npm --prefix server run build && npm --prefix client run build",
     "start": "cd server && NODE_ENV=production node dist/index.js",
     "test": "npm --prefix server test",
-    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck"
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.1",
+    "typescript": "~5.8",
+    "typescript-eslint": "^8.74.0"
   }
 }

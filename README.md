@@ -68,6 +68,8 @@ You can sign in with either the username or the email (`<username>@wanted.exampl
 | `npm run dev` | API with hot reload + Vite dev server |
 | `npm test` | API integration tests against a separate `<db>_test` database |
 | `npm run typecheck` | TypeScript checks for server and client |
+| `npm run lint` / `lint:fix` | ESLint (flat config in `eslint.config.mjs`) for server and client; `lint:fix` applies safe autofixes |
+| `npm run format` / `format:check` | Prettier: rewrite files, or only report files that differ from the configured style |
 | `npm run build` | Compile the server to `server/dist` and the client to `client/dist` |
 | `npm start` | Production mode: one Express process serves the API **and** the built client on :4000 |
 | `npm run db:up` / `db:down` | Start or stop the Postgres container |

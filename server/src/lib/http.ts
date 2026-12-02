@@ -48,6 +48,16 @@ export function pageMeta(total: number, page: number, pageSize: number) {
 export const optionalString = (max: number) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), z.string().trim().max(max).optional());
 
+/**
+ * For PATCH schemas on nullable text columns: an omitted key stays `undefined`
+ * (leave unchanged), while `''`, whitespace-only or `null` becomes `null` (clear it).
+ */
+export const clearableString = (max: number) =>
+  z.preprocess(
+    (v) => (v === null || (typeof v === 'string' && v.trim() === '') ? null : v),
+    z.string().trim().max(max).nullable().optional(),
+  );
+
 export const publicUserSelect = {
   id: true,
   username: true,

@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal';
 import { Avatar, ErrorState, Field, Loading, PageHeader, Pagination, RoleBadge, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 import { fmtNumber, timeAgo } from '../lib/format';
 import { useApi, useDebounced } from '../lib/useApi';
 
@@ -39,8 +40,9 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
 
   const set = (k: keyof FormState, v: string) => setF((s) => ({ ...s, [k]: v }));
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     const errs: Record<string, string> = {};
     if (!/^[a-z0-9_.-]{3,32}$/i.test(f.username)) errs.username = '3–32 letters, numbers, dot, dash or underscore';
     if (!/^\S+@\S+\.\S+$/.test(f.email)) errs.email = 'Enter a valid email';
@@ -49,7 +51,7 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
       if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) errs.password = 'At least 8 characters with a letter and a number';
     }
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) return focusFirstInvalid(formEl);
 
     setSaving(true);
     try {
@@ -59,7 +61,10 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
       toast(editing ? 'User updated' : `${f.displayName} has been deputized 🤠`);
       onSaved();
     } catch (err) {
-      if (err instanceof ApiError && err.fieldErrors) setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
+      if (err instanceof ApiError && err.fieldErrors) {
+        setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
+        focusFirstInvalid(formEl);
+      }
       toast(err instanceof ApiError ? err.message : 'Save failed', 'error');
     } finally {
       setSaving(false);
@@ -70,13 +75,13 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
     <Modal open={open} onClose={onClose} title={editing ? `Edit ${editing.displayName}` : 'Deputize a new user'}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Username *" error={errors.username}>
+          <Field label="Username" required error={errors.username}>
             <input className="input" value={f.username} onChange={(e) => set('username', e.target.value)} autoComplete="off" />
           </Field>
-          <Field label="Email *" error={errors.email}>
+          <Field label="Email" required error={errors.email}>
             <input className="input" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} autoComplete="off" />
           </Field>
-          <Field label="Display name *" error={errors.displayName}>
+          <Field label="Display name" required error={errors.displayName}>
             <input className="input" value={f.displayName} onChange={(e) => set('displayName', e.target.value)} />
           </Field>
           <Field label="Role">
@@ -86,7 +91,7 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
             </select>
           </Field>
         </div>
-        <Field label={editing ? 'Reset password' : 'Password *'} error={errors.password} hint={editing ? 'Leave blank to keep the current password' : 'At least 8 characters with a letter and a number'}>
+        <Field label={editing ? 'Reset password' : 'Password'} required={!editing} error={errors.password} hint={editing ? 'Leave blank to keep the current password' : 'At least 8 characters with a letter and a number'}>
           <input className="input" type="password" value={f.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" />
         </Field>
         <Field label="Bio">

@@ -3,7 +3,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
-import { Spinner } from '../components/ui';
+import { Field, Spinner } from '../components/ui';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -13,13 +14,19 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ identifier?: string; password?: string }>({});
   const [busy, setBusy] = useState(false);
 
   if (user) return <Navigate to="/" replace />;
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    const errs: typeof fieldErrors = {};
+    if (!identifier.trim()) errs.identifier = 'Enter your username or email';
+    if (!password) errs.password = 'Enter your password';
+    setFieldErrors(errs);
+    if (Object.keys(errs).length) return focusFirstInvalid(e.currentTarget);
     setBusy(true);
     try {
       await login(identifier.trim(), password);
@@ -70,32 +77,34 @@ export function LoginPage() {
           )}
 
           <div className="mt-6 space-y-4">
-            <label className="block">
-              <span className="label">Username or email</span>
+            <Field label="Username or email" required error={fieldErrors.identifier}>
               <input
                 className="input"
                 autoComplete="username"
                 value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
+                onChange={(e) => {
+                  setIdentifier(e.target.value);
+                  setFieldErrors((f) => ({ ...f, identifier: undefined }));
+                }}
                 placeholder="e.g. sheriff"
-                required
                 autoFocus
               />
-            </label>
-            <label className="block">
-              <span className="label">Password</span>
+            </Field>
+            <Field label="Password" required error={fieldErrors.password}>
               <input
                 className="input"
                 type="password"
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setFieldErrors((f) => ({ ...f, password: undefined }));
+                }}
               />
-            </label>
+            </Field>
           </div>
 
-          <button className="btn-primary mt-6 w-full py-3 text-base" disabled={busy || !identifier || !password}>
+          <button className="btn-primary mt-6 w-full py-3 text-base" disabled={busy}>
             {busy ? <Spinner /> : '🐎'} {busy ? 'Riding in…' : 'Ride into town'}
           </button>
 

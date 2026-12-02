@@ -4,6 +4,7 @@ import { ApiError, api } from '../api/client';
 import type { Role, User } from '../api/types';
 import { Field, PageHeader, Spinner } from '../components/ui';
 import { useUi } from '../context/UiContext';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 
 interface FormState {
   displayName: string;
@@ -57,11 +58,15 @@ export function RegisterPage() {
     if (slug) setForm((f) => ({ ...f, username: slug }));
   };
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     const errs = validate(form);
     setErrors(errs);
-    if (Object.keys(errs).length) return toast('Please fix the highlighted fields', 'error');
+    if (Object.keys(errs).length) {
+      focusFirstInvalid(formEl);
+      return toast('Please fix the highlighted fields', 'error');
+    }
 
     setSaving(true);
     try {
@@ -77,6 +82,7 @@ export function RegisterPage() {
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])) as Errors);
+        focusFirstInvalid(formEl);
       }
       toast(err instanceof ApiError ? err.message : 'Registration failed', 'error');
     } finally {
@@ -92,13 +98,13 @@ export function RegisterPage() {
         <section className="space-y-4">
           <h2 className="heading-western text-lg">Identity</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Display name *" error={errors.displayName} hint="How they appear across the app">
+            <Field label="Display name" required error={errors.displayName} hint="How they appear across the app">
               <input className="input" value={form.displayName} onChange={(e) => set('displayName', e.target.value)} onBlur={suggestUsername} maxLength={80} autoFocus />
             </Field>
-            <Field label="Username *" error={errors.username} hint="Used to sign in">
+            <Field label="Username" required error={errors.username} hint="Used to sign in">
               <input className="input" value={form.username} onChange={(e) => set('username', e.target.value)} maxLength={32} autoComplete="off" />
             </Field>
-            <Field label="Email *" error={errors.email} hint="Can also be used to sign in">
+            <Field label="Email" required error={errors.email} hint="Can also be used to sign in">
               <input className="input" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} maxLength={254} autoComplete="off" />
             </Field>
             <Field label="Role">
@@ -113,10 +119,10 @@ export function RegisterPage() {
         <section className="space-y-4 border-t border-dashed border-parchment-400 pt-5">
           <h2 className="heading-western text-lg">Initial password</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Password *" error={errors.password} hint="At least 8 characters with a letter and a number">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters with a letter and a number">
               <input className="input" type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" />
             </Field>
-            <Field label="Confirm password *" error={errors.confirmPassword}>
+            <Field label="Confirm password" required error={errors.confirmPassword}>
               <input className="input" type="password" value={form.confirmPassword} onChange={(e) => set('confirmPassword', e.target.value)} autoComplete="new-password" />
             </Field>
           </div>

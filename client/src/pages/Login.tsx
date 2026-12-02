@@ -102,8 +102,8 @@ export function LoginPage() {
           <div className="mt-6 rounded-lg border border-dashed border-parchment-400 bg-parchment-50/60 p-3 text-xs text-ink-soft">
             <div className="font-bold uppercase tracking-wider">Demo accounts</div>
             <div className="mt-1">
-              Admin: <code className="font-type">sheriff</code> · Member: <code className="font-type">john</code> · Password:{' '}
-              <code className="font-type">Howdy123!</code>
+              Admin: <code className="font-type">sheriff</code> · Member: <code className="font-type">john</code> · Password: the{' '}
+              <code className="font-type">SEED_PASSWORD</code> you set in <code className="font-type">server/.env</code>
             </div>
           </div>
         </form>

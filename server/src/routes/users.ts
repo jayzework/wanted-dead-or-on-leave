@@ -95,9 +95,10 @@ usersRouter.post('/me/password', async (req, res) => {
   const { currentPassword, newPassword } = parse(passwordSchema, req.body);
   const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
   if (!(await bcrypt.compare(currentPassword, me.passwordHash))) throw badRequest('Current password is incorrect');
+  if (newPassword === currentPassword) throw badRequest('New password must be different from the current one');
   await prisma.user.update({
     where: { id: me.id },
-    data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+    data: { passwordHash: await bcrypt.hash(newPassword, 12), mustChangePassword: false },
   });
   res.json({ ok: true });
 });

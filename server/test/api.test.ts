@@ -8,8 +8,9 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { resolveSeedPassword } from '../prisma/seed-guard.js';
 
-const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
+const PASSWORD = process.env.SEED_PASSWORD!; // set by test/run.mjs
 let server: Server;
 let base: string;
 
@@ -30,7 +31,7 @@ async function login(identifier: string, password = PASSWORD) {
   const r = await call('POST', '/api/auth/login', { json: { identifier, password } });
   assert.equal(r.status, 200, `login ${identifier}: ${JSON.stringify(r.body)}`);
   const cookie = r.headers.get('set-cookie')!.split(';')[0];
-  return { cookie, user: r.body.user as { id: number } };
+  return { cookie, user: r.body.user as { id: number; mustChangePassword?: boolean } };
 }
 
 const points = async (userId: number) =>
@@ -74,6 +75,41 @@ describe('authentication', () => {
     const r = await call('POST', '/api/auth/login', { json: { identifier: '' } });
     assert.equal(r.status, 400);
     assert.ok(r.body.details.identifier);
+  });
+
+  test('seeded accounts must change their password, and changing it clears the flag', async () => {
+    const raj = await login('raj');
+    assert.equal(raj.user.mustChangePassword, true);
+    assert.equal((await call('GET', '/api/auth/me', { cookie: raj.cookie })).body.user.mustChangePassword, true);
+
+    const same = await call('POST', '/api/users/me/password', {
+      cookie: raj.cookie,
+      json: { currentPassword: PASSWORD, newPassword: PASSWORD },
+    });
+    assert.equal(same.status, 400);
+
+    const changed = await call('POST', '/api/users/me/password', {
+      cookie: raj.cookie,
+      json: { currentPassword: PASSWORD, newPassword: 'Fresh-badge-42' },
+    });
+    assert.equal(changed.status, 200);
+    assert.equal((await call('GET', '/api/auth/me', { cookie: raj.cookie })).body.user.mustChangePassword, false);
+    assert.equal((await login('raj', 'Fresh-badge-42')).user.mustChangePassword, false);
+  });
+});
+
+describe('seed guard', () => {
+  const ok = 'Seed-pass-123';
+  test('refuses production unless explicitly forced', () => {
+    assert.throws(() => resolveSeedPassword({ NODE_ENV: 'production', SEED_PASSWORD: ok }), /production/);
+    assert.equal(resolveSeedPassword({ NODE_ENV: 'production', SEED_PASSWORD: ok, SEED_ALLOW_PRODUCTION: 'true' }), ok);
+  });
+
+  test('requires a non-default SEED_PASSWORD that meets the password policy', () => {
+    assert.throws(() => resolveSeedPassword({ NODE_ENV: 'development' }), /SEED_PASSWORD is not set/);
+    assert.throws(() => resolveSeedPassword({ SEED_PASSWORD: 'short1' }), /at least 8/);
+    assert.throws(() => resolveSeedPassword({ SEED_PASSWORD: 'Howdy123!' }), /publicly documented/);
+    assert.equal(resolveSeedPassword({ NODE_ENV: 'test', SEED_PASSWORD: ok }), ok);
   });
 });
 

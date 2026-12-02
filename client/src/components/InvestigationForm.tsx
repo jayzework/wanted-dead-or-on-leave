@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, api } from '../api/client';
+import { ApiError, api, errorMessage } from '../api/client';
 import type { Investigation, InvestigationStatus, PosterRef, PublicUser } from '../api/types';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
@@ -66,7 +66,7 @@ export function InvestigationForm({ open, onClose, onSaved, presetPosterId, edit
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
       }
-      toast(err instanceof ApiError ? err.message : 'Could not save', 'error');
+      toast(errorMessage(err, 'Could not save'), 'error');
     } finally {
       setSaving(false);
     }

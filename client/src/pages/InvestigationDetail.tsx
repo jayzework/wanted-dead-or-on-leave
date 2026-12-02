@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
+import { api, errorMessage } from '../api/client';
 import type { Investigation, InvestigationNote, InvestigationStatus } from '../api/types';
 import { InvestigationForm } from '../components/InvestigationForm';
 import { Avatar, ErrorState, InvestigationBadge, Loading, PosterStatusBadge, Spinner } from '../components/ui';
@@ -44,7 +44,7 @@ export function InvestigationDetailPage() {
       toast(status === 'SOLVED' ? 'Case cracked! 100 points awarded 💰' : `Status changed to ${INVESTIGATION[status].label}`);
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Update failed', 'error');
+      toast(errorMessage(e, 'Update failed'), 'error');
     } finally {
       setStatusBusy(false);
     }
@@ -61,7 +61,7 @@ export function InvestigationDetailPage() {
       toast(isEvidence ? 'Evidence logged' : 'Note added');
       reload();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Could not add note', 'error');
+      toast(errorMessage(err, 'Could not add note'), 'error');
     } finally {
       setPosting(false);
     }
@@ -74,7 +74,7 @@ export function InvestigationDetailPage() {
       toast('Note deleted');
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Delete failed', 'error');
+      toast(errorMessage(e, 'Delete failed'), 'error');
     }
   };
 
@@ -86,7 +86,7 @@ export function InvestigationDetailPage() {
       toast('Case file shredded');
       navigate('/investigations');
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Delete failed', 'error');
+      toast(errorMessage(e, 'Delete failed'), 'error');
     }
   };
 

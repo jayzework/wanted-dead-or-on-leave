@@ -8,6 +8,9 @@ export class ApiError extends Error {
   }
 }
 
+/** User-facing message for a caught error: the API's message, or `fallback` for anything else. */
+export const errorMessage = (e: unknown, fallback: string): string => (e instanceof ApiError ? e.message : fallback);
+
 type Query = Record<string, string | number | boolean | undefined | null>;
 
 export function qs(params: Query): string {

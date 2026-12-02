@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, toFormData } from '../api/client';
+import { ApiError, api, errorMessage, toFormData } from '../api/client';
 import type { PosterDetail, PosterStatus, PublicUser, ThreatLevel } from '../api/types';
 import { ImagePicker } from '../components/ImagePicker';
 import { ErrorState, Field, Loading, PageHeader, Spinner } from '../components/ui';
@@ -92,7 +92,7 @@ export function PosterFormPage() {
         });
         setCurrentPhoto(p.photoUrl);
       })
-      .catch((e) => setLoadError(e instanceof ApiError ? e.message : 'Could not load poster'))
+      .catch((e) => setLoadError(errorMessage(e, 'Could not load poster')))
       .finally(() => setLoading(false));
   }, [editing, id, isAdmin, user?.id]);
 

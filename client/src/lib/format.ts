@@ -90,3 +90,6 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+
+/** First word of a display name, with curly nickname quotes stripped (e.g. for greetings). */
+export const firstName = (name: string) => name.split(' ')[0].replace(/[“”]/g, '');

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiError } from '../api/client';
+import { errorMessage } from '../api/client';
 
 /**
  * Tiny data-fetching hook: runs `fn` whenever `deps` change, tracks
@@ -21,7 +21,7 @@ export function useApi<T>(fn: () => Promise<T>, deps: unknown[]) {
       const result = await fnRef.current();
       if (id === seq.current) setData(result);
     } catch (e) {
-      if (id === seq.current) setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      if (id === seq.current) setError(errorMessage(e, 'Something went wrong'));
     } finally {
       if (id === seq.current) setLoading(false);
     }

@@ -137,6 +137,8 @@ postersRouter.post('/', imageUpload('photo'), async (req, res) => {
         photoUrl: publicUrlFor(req.file),
         createdById: me.id,
         capturedAt: data.status === 'CAPTURED' ? new Date() : null,
+        reportedLastSeenAt: data.lastSeenAt,
+        reportedLastSeenLocation: data.lastSeenLocation,
       },
       include: listInclude,
     });
@@ -170,6 +172,11 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
 
   const newPhoto = publicUrlFor(req.file);
   const statusChanged = data.status && data.status !== existing.status;
+  const uncapturing = statusChanged && existing.status === 'CAPTURED';
+  // A manual change to the last-seen details becomes the new creator-reported baseline.
+  const lastSeenEdited =
+    (data.lastSeenAt !== undefined && data.lastSeenAt.getTime() !== existing.lastSeenAt.getTime()) ||
+    (data.lastSeenLocation !== undefined && data.lastSeenLocation !== existing.lastSeenLocation);
 
   const poster = await prisma.$transaction(async (tx) => {
     const p = await tx.wantedPoster.update({
@@ -178,6 +185,13 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
         ...data,
         ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}),
         ...(statusChanged && data.status === 'CAPTURED' ? { capturedAt: new Date() } : {}),
+        ...(uncapturing ? { capturedAt: null } : {}),
+        ...(lastSeenEdited
+          ? {
+              reportedLastSeenAt: data.lastSeenAt ?? existing.lastSeenAt,
+              reportedLastSeenLocation: data.lastSeenLocation ?? existing.lastSeenLocation,
+            }
+          : {}),
       },
       include: listInclude,
     });
@@ -193,6 +207,14 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
           : `${me.displayName} changed “${p.alias}” from ${STATUS_LABEL[existing.status]} to ${STATUS_LABEL[data.status!]}`,
       });
       if (captured) await awardCaptureBounties(tx, id, p.alias);
+      // Leaving CAPTURED undoes the capture, so its bounties are revoked (and paid again on re-capture).
+      if (uncapturing) {
+        await revokeBounty(tx, {
+          reason: 'CAPTURE_INFO',
+          referenceId: id,
+          why: `“${p.alias}” is no longer marked as captured`,
+        });
+      }
     } else {
       await logActivity(tx, {
         actorId: me.id,

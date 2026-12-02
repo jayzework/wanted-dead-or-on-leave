@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma.js';
+import { prisma, type Tx } from '../lib/prisma.js';
 import {
   badRequest,
   forbidden,
@@ -140,6 +140,50 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   res.json({ sighting });
 });
 
+/**
+ * Undo what verifying a sighting did, once it is no longer VERIFIED (call after the status change):
+ * - the reporter's capture bounty, unless they still have another verified sighting of the poster;
+ * - the poster's last-seen details, if this sighting supplied them: they fall back to the freshest
+ *   of the remaining verified sightings and the creator-reported details;
+ * - the MISSING -> LOCATED transition, if no verified sightings remain and the poster is still LOCATED.
+ */
+async function undoVerificationEffects(
+  tx: Tx,
+  sighting: { posterId: number; reporterId: number; seenAt: Date; location: string },
+  alias: string,
+) {
+  const { posterId, reporterId } = sighting;
+  const reporterStillVerified = await tx.sighting.count({ where: { posterId, reporterId, status: 'VERIFIED' } });
+  if (!reporterStillVerified) {
+    await revokeBounty(tx, {
+      userId: reporterId,
+      reason: 'CAPTURE_INFO',
+      referenceId: posterId,
+      why: `no verified sighting of “${alias}” remains to support the capture`,
+    });
+  }
+
+  const poster = await tx.wantedPoster.findUniqueOrThrow({ where: { id: posterId } });
+  const latest = await tx.sighting.findFirst({
+    where: { posterId, status: 'VERIFIED' },
+    orderBy: [{ seenAt: 'desc' }, { id: 'desc' }],
+    select: { seenAt: true, location: true },
+  });
+  const data: Prisma.WantedPosterUpdateInput = {};
+  if (poster.lastSeenAt.getTime() === sighting.seenAt.getTime() && poster.lastSeenLocation === sighting.location) {
+    let next = latest ? { at: latest.seenAt, location: latest.location } : null;
+    if (poster.reportedLastSeenAt && poster.reportedLastSeenLocation && (!next || poster.reportedLastSeenAt >= next.at)) {
+      next = { at: poster.reportedLastSeenAt, location: poster.reportedLastSeenLocation };
+    }
+    if (next) {
+      data.lastSeenAt = next.at;
+      data.lastSeenLocation = next.location;
+    }
+  }
+  if (!latest && poster.status === 'LOCATED') data.status = 'MISSING';
+  if (Object.keys(data).length) await tx.wantedPoster.update({ where: { id: posterId }, data });
+}
+
 /** Admin verification workflow. Verified sightings pay 20 points and refresh the poster's last-seen info. */
 sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
   const id = getId(req);
@@ -192,6 +236,7 @@ sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
           referenceId: id,
           why: `sighting of “${existing.poster.alias}” was un-verified`,
         });
+        await undoVerificationEffects(tx, existing, existing.poster.alias);
       }
       if (status === 'REJECTED') {
         await logActivity(tx, {

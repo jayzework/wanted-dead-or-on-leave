@@ -169,6 +169,8 @@ async function main() {
         reason: x.reason,
         lastSeenLocation: x.lastSeenLocation,
         lastSeenAt: daysAgo(x.created + 1, 13, 30),
+        reportedLastSeenLocation: x.lastSeenLocation,
+        reportedLastSeenAt: daysAgo(x.created + 1, 13, 30),
         bounty: x.bounty,
         threatLevel: x.threatLevel,
         status: x.status,

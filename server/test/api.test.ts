@@ -213,10 +213,28 @@ describe('posters, sightings & the bounty ledger', () => {
     assert.equal(await points(mei.user.id), before + 50);
   });
 
-  test('rejecting a previously verified sighting revokes its 20 points', async () => {
+  test('moving a poster off CAPTURED revokes the capture bounty and clears capturedAt; re-capturing pays again', async () => {
+    const before = await points(mei.user.id);
+    const set = async (status: string) => {
+      const fd = new FormData();
+      fd.append('status', status);
+      return call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
+    };
+    const released = await set('WANTED');
+    assert.equal(released.status, 200);
+    assert.equal(released.body.poster.capturedAt, null);
+    assert.equal(await points(mei.user.id), before - 50);
+    assert.equal(await prisma.bountyTransaction.count({ where: { reason: 'CAPTURE_INFO', referenceId: posterId } }), 0);
+
+    const recaptured = await set('CAPTURED');
+    assert.ok(recaptured.body.poster.capturedAt);
+    assert.equal(await points(mei.user.id), before);
+  });
+
+  test('rejecting a previously verified sighting revokes its 20 points and the capture bounty it supported', async () => {
     const before = await points(mei.user.id);
     await call('POST', `/api/sightings/${sightingId}/review`, { cookie: marshal.cookie, json: { status: 'REJECTED', note: 'On reflection, no.' } });
-    assert.equal(await points(mei.user.id), before - 20);
+    assert.equal(await points(mei.user.id), before - 20 - 50);
   });
 
   test('deleting a poster cascades and revokes the creation points', async () => {
@@ -224,6 +242,85 @@ describe('posters, sightings & the bounty ledger', () => {
     assert.equal((await call('DELETE', `/api/posters/${posterId}`, { cookie: john.cookie })).status, 204);
     assert.equal(await prisma.sighting.count({ where: { posterId } }), 0);
     assert.equal(await points(john.user.id), before - 10);
+  });
+});
+
+describe('undoing a verified sighting', () => {
+  const HOUR = 3_600_000;
+  const createPoster = async (status: string, lastSeenAt: Date) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({
+      targetName: 'Undo Target',
+      alias: `The Undoer ${status}`,
+      description: 'Keeps pressing ctrl+z.',
+      lastSeenLocation: 'Origin',
+      lastSeenAt: lastSeenAt.toISOString(),
+      reason: 'Undid the quarterly report.',
+      bounty: '100',
+      threatLevel: 'SUSPICIOUS',
+      status,
+    }))
+      fd.append(k, v);
+    const r = await call('POST', '/api/posters', { cookie: john.cookie, form: fd });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.poster.id as number;
+  };
+  const verifiedSighting = async (posterId: number, location: string, seenAt: Date) => {
+    const fd = new FormData();
+    fd.append('posterId', String(posterId));
+    fd.append('location', location);
+    fd.append('description', 'Seen undoing things.');
+    fd.append('seenAt', seenAt.toISOString());
+    const r = await call('POST', '/api/sightings', { cookie: mei.cookie, form: fd });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const v = await call('POST', `/api/sightings/${r.body.sighting.id}/review`, { cookie: admin.cookie, json: { status: 'VERIFIED' } });
+    assert.equal(v.status, 200);
+    return r.body.sighting.id as number;
+  };
+  const review = (id: number, status: string) =>
+    call('POST', `/api/sightings/${id}/review`, { cookie: admin.cookie, json: { status } });
+  const captureInfo = (posterId: number) =>
+    prisma.bountyTransaction.count({ where: { userId: mei.user.id, reason: 'CAPTURE_INFO', referenceId: posterId } });
+
+  test('the capture bounty is kept while the reporter has another verified sighting of the poster', async () => {
+    const posterId = await createPoster('WANTED', new Date(Date.now() - 48 * HOUR));
+    const a = await verifiedSighting(posterId, 'Loc A', new Date(Date.now() - 24 * HOUR));
+    const b = await verifiedSighting(posterId, 'Loc B', new Date(Date.now() - HOUR));
+    const fd = new FormData();
+    fd.append('status', 'CAPTURED');
+    await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
+    assert.equal(await captureInfo(posterId), 1);
+
+    await review(a, 'REJECTED');
+    assert.equal(await captureInfo(posterId), 1);
+    await review(b, 'PENDING');
+    assert.equal(await captureInfo(posterId), 0);
+  });
+
+  test('un-verifying rolls back last-seen details and LOCATED to MISSING', async () => {
+    const origin = new Date(Date.now() - 48 * HOUR);
+    const atA = new Date(Date.now() - 24 * HOUR);
+    const atB = new Date(Date.now() - HOUR);
+    const posterId = await createPoster('MISSING', origin);
+    const a = await verifiedSighting(posterId, 'Loc A', atA);
+    const b = await verifiedSighting(posterId, 'Loc B', atB);
+    const get = () => prisma.wantedPoster.findUniqueOrThrow({ where: { id: posterId } });
+
+    let p = await get();
+    assert.equal(p.status, 'LOCATED');
+    assert.equal(p.lastSeenLocation, 'Loc B');
+
+    await review(b, 'PENDING');
+    p = await get();
+    assert.equal(p.lastSeenLocation, 'Loc A');
+    assert.equal(p.lastSeenAt.getTime(), atA.getTime());
+    assert.equal(p.status, 'LOCATED');
+
+    await review(a, 'REJECTED');
+    p = await get();
+    assert.equal(p.lastSeenLocation, 'Origin');
+    assert.equal(p.lastSeenAt.getTime(), origin.getTime());
+    assert.equal(p.status, 'MISSING');
   });
 });
 
@@ -249,6 +346,39 @@ describe('investigations', () => {
 
     const logs = await prisma.activityLog.count({ where: { entityType: 'INVESTIGATION', entityId: id } });
     assert.ok(logs >= 4, 'activity is logged');
+  });
+
+  test('un-solving revokes the 100 and clears solvedAt, so a case never pays two investigators', async () => {
+    const poster = await prisma.wantedPoster.findFirstOrThrow();
+    const created = await call('POST', '/api/investigations', {
+      cookie: john.cookie,
+      json: { title: 'Two detectives', posterId: poster.id, investigatorId: john.user.id, description: 'Testing' },
+    });
+    const id = created.body.investigation.id;
+    const johnBefore = await points(john.user.id);
+    const meiBefore = await points(mei.user.id);
+
+    const solved = await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { status: 'SOLVED' } });
+    assert.ok(solved.body.investigation.solvedAt);
+    assert.equal(await points(john.user.id), johnBefore + 100);
+
+    const reopened = await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { status: 'UNDER_INVESTIGATION' } });
+    assert.equal(reopened.status, 200);
+    assert.equal(reopened.body.investigation.solvedAt, null);
+    assert.equal(await points(john.user.id), johnBefore);
+
+    // Reassigned and re-solved: only the new investigator is paid.
+    const resolved = await call('PATCH', `/api/investigations/${id}`, {
+      cookie: john.cookie,
+      json: { investigatorId: mei.user.id, status: 'SOLVED' },
+    });
+    assert.equal(resolved.status, 200);
+    assert.equal(await points(john.user.id), johnBefore);
+    assert.equal(await points(mei.user.id), meiBefore + 100);
+    assert.equal(await prisma.bountyTransaction.count({ where: { reason: 'INVESTIGATION_SOLVED', referenceId: id } }), 1);
+
+    await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { status: 'CLOSED' } });
+    assert.equal(await points(mei.user.id), meiBefore);
   });
 });
 

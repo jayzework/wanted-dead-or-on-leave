@@ -21,6 +21,7 @@ export interface PublicUser {
 export interface Me extends PublicUser {
   email: string;
   bio?: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface User extends Me {

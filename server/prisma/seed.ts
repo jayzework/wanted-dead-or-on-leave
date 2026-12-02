@@ -9,9 +9,17 @@ import { PrismaClient, type BountyReason, type Prisma } from '@prisma/client';
 import { ACHIEVEMENTS } from '../src/services/achievements.js';
 import { statsForUsers } from '../src/services/stats.js';
 import { POINTS } from '../src/services/bounty.js';
+import { resolveSeedPassword } from './seed-guard.js';
+
+let PASSWORD: string;
+try {
+  PASSWORD = resolveSeedPassword(process.env);
+} catch (e) {
+  console.error(`❌ ${(e as Error).message}`);
+  process.exit(1);
+}
 
 const prisma = new PrismaClient();
-const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
 
 const daysAgo = (d: number, hour = 10, minute = 0) => {
   const t = new Date();
@@ -55,13 +63,14 @@ async function main() {
         role: x.role,
         bio: x.bio,
         passwordHash: hash,
+        mustChangePassword: true,
         createdAt: daysAgo(60 - i),
       },
     });
     u[x.username] = created.id;
     names[created.id] = created.displayName;
   }
-  console.log(`🤠 Deputized ${USERS.length} users (password: ${PASSWORD})`);
+  console.log(`🤠 Deputized ${USERS.length} users (password from SEED_PASSWORD; change required on first login)`);
 
   // ---------- Achievements catalog ----------
   for (const a of ACHIEVEMENTS) {

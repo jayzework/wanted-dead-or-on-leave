@@ -57,6 +57,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
       displayName: user.displayName,
       avatarUrl: user.avatarUrl,
       role: user.role,
+      mustChangePassword: user.mustChangePassword,
     },
   });
 });
@@ -69,7 +70,7 @@ authRouter.post('/logout', (_req, res) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: req.user!.id },
-    select: { id: true, username: true, email: true, displayName: true, avatarUrl: true, role: true, bio: true },
+    select: { id: true, username: true, email: true, displayName: true, avatarUrl: true, role: true, bio: true, mustChangePassword: true },
   });
   res.json({ user });
 });

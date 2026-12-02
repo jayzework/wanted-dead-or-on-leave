@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
+import { ForcePasswordChange } from './components/ForcePasswordChange';
 import { LoginPage } from './pages/Login';
 import { DashboardPage } from './pages/Dashboard';
 import { PostersPage } from './pages/Posters';
@@ -22,6 +23,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (loading) return <Loading label="Checking your badge…" />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.mustChangePassword) return <ForcePasswordChange />;
   return <>{children}</>;
 }
 

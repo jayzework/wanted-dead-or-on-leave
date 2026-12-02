@@ -38,6 +38,7 @@ npm run setup
 cp server/.env.example server/.env
 #    then set JWT_SECRET to a long random value:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+#    and set SEED_PASSWORD to a password of your choice for the demo users
 
 # 3. Start PostgreSQL (docker compose, port 5433)
 npm run db:up
@@ -54,12 +55,12 @@ Open **http://localhost:5173** and sign in.
 
 | Role | Username | Password |
 |---|---|---|
-| Admin (Sheriff) | `sheriff` or `marshal` | `Howdy123!` |
-| Member (Deputy) | `john`, `priya`, `tomas`, `mei`, `olu`, `bea`, `raj`, `sven` | `Howdy123!` |
+| Admin (Sheriff) | `sheriff` or `marshal` | your `SEED_PASSWORD` |
+| Member (Deputy) | `john`, `priya`, `tomas`, `mei`, `olu`, `bea`, `raj`, `sven` | your `SEED_PASSWORD` |
 
-You can sign in with either the username or the email (`<username>@wanted.example`). The seed password comes from `SEED_PASSWORD` in `server/.env`. **Change these passwords before sharing the app with real people.**
+You can sign in with either the username or the email (`<username>@wanted.example`). There is no built-in default password: the seed requires `SEED_PASSWORD` in `server/.env` (at least 8 characters with a letter and a number), never prints it, and marks every seeded account as **must change password**, so each user is asked for a new one on first sign-in.
 
-> ⚠️ `npm run db:seed` **wipes and re-creates** all data. Run it only on a fresh or demo database.
+> ⚠️ `npm run db:seed` **wipes and re-creates** all data. Run it only on a fresh or demo database. It refuses to run when `NODE_ENV=production` unless you also set `SEED_ALLOW_PRODUCTION=true`.
 
 ### Useful scripts (from the project root)
 
@@ -173,4 +174,5 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed CORS origin |
 | `NODE_ENV` | `development` | `production` enables Secure cookies and serves `client/dist` |
 | `MAX_UPLOAD_MB` | `3` | Upload size limit |
-| `SEED_PASSWORD` | `Howdy123!` | Password for the seeded demo users |
+| `SEED_PASSWORD` | — | Password for the seeded demo users (required by `db:seed`; must be changed on first login) |
+| `SEED_ALLOW_PRODUCTION` | — | Set to `true` to let `db:seed` run when `NODE_ENV=production` |

@@ -2,11 +2,11 @@
 
 Base URL: `/api` (the Vite dev server proxies `/api` and `/uploads` to `http://localhost:4000`).
 
-- **Auth**: a signed JWT in an `httpOnly`, `SameSite=Lax` cookie named `wanted_session`, set by `POST /auth/login`. An `Authorization: Bearer <token>` header is also accepted. Every request re-loads the user, so deactivation and role changes apply immediately.
+- **Auth**: a signed JWT in an `httpOnly`, `SameSite=Lax` cookie named `wanted_session`, set by `POST /auth/login`. Only the cookie is accepted (there is no `Authorization: Bearer` header). Every request re-loads the user, so deactivation and role changes apply immediately. The token carries the user's session version; logout, a password change, and an admin password reset or deactivation bump it, which revokes every existing session for that user.
 - **Bodies**: JSON, except endpoints that accept a photo, which take `multipart/form-data`.
 - **Errors**: `{ "error": "message", "details"?: { field: ["msg"] } }` with `400` validation, `401` not authenticated, `403` forbidden, `404` not found, `409` conflict (duplicate), `429` rate-limited, `500` server error.
 - **Paginated lists** return `{ items, total, page, pageSize, totalPages }` and accept `page` (default 1) and `pageSize` (max 100).
-- **Rate limits**: 10 failed logins per 15 minutes per IP; 600 API requests per minute per IP.
+- **Rate limits**: 10 failed logins per 15 minutes per IP; 600 API requests per minute per IP. Per account, 5 consecutive failed logins lock that account for 30 seconds, doubling with each further failure up to 15 minutes (`429` with `Retry-After`, even for the right password). A successful login resets the count. This counter is in memory, so it resets when the server restarts.
 
 Legend: 🔓 public · 👤 any signed-in user · ⭐ admin only
 
@@ -17,7 +17,7 @@ Legend: 🔓 public · 👤 any signed-in user · ⭐ admin only
 | Method | Path | Access | Description |
 |---|---|---|---|
 | POST | `/auth/login` | 🔓 | `{ identifier, password }` where `identifier` is a username or email. Sets the session cookie and returns `{ user }`. |
-| POST | `/auth/logout` | 🔓 | Clears the session cookie. |
+| POST | `/auth/logout` | 🔓 | Revokes all of the user's sessions (every device) and clears the session cookie. |
 | GET | `/auth/me` | 👤 | The current user. |
 
 Registration is admin-only: see `POST /users`.
@@ -84,12 +84,12 @@ Enums: `status` is one of `WANTED`, `MISSING`, `LOCATED`, `CAPTURED`, `CASE_CLOS
 |---|---|---|---|
 | GET | `/users` | ⭐ | List with points. Query: `search`, `role`, `active=true\|false`, pagination. |
 | POST | `/users` | ⭐ | Create a user: `{ username, email, displayName, password, role?, bio? }`. Passwords need at least 8 characters, including a letter and a number. |
-| PATCH | `/users/:id` | ⭐ | `{ username?, email?, displayName?, role?, isActive?, bio?, password? }`. Admins can't demote or deactivate themselves, and at least one active admin must remain. |
+| PATCH | `/users/:id` | ⭐ | `{ username?, email?, displayName?, role?, isActive?, bio?, password? }`. Admins can't demote or deactivate themselves, and at least one active admin must remain. Setting `password` or `isActive: false` revokes the user's existing sessions (an admin resetting their own password gets a fresh cookie). |
 | GET | `/users/directory` | 👤 | Active users `{ id, username, displayName, avatarUrl, role }` for pickers. |
 | GET | `/users/:id` | self or ⭐ | Profile: `user`, `stats` (with `rank`), `achievements`, `transactions` (latest 50). |
 | GET | `/users/:id/activity` | self or ⭐ | That user's activity history, paginated. |
 | PATCH | `/users/me` | 👤 | **multipart**: `displayName?`, `email?`, `bio?`, `avatar?`. |
-| POST | `/users/me/password` | 👤 | `{ currentPassword, newPassword }`. |
+| POST | `/users/me/password` | 👤 | `{ currentPassword, newPassword }`. Signs out all other sessions and sets a fresh session cookie for this one. |
 
 ## Activity log
 

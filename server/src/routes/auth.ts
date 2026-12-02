@@ -4,8 +4,16 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { HttpError, parse } from '../lib/http.js';
-import { clearSessionCookie, requireAuth, setSessionCookie, signSession } from '../middleware/auth.js';
+import { config } from '../config.js';
+import {
+  clearSessionCookie,
+  requireAuth,
+  revokeSessionToken,
+  setSessionCookie,
+  signSession,
+} from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
+import { clearLoginFailures, loginLockRemainingMs, recordLoginFailure } from '../services/loginThrottle.js';
 
 export const authRouter = Router();
 
@@ -33,8 +41,21 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   const user = await prisma.user.findFirst({
     where: { OR: [{ username: ident }, { email: ident }] },
   });
+  // Per-account backoff (see services/loginThrottle.ts), keyed by user id so that
+  // alternating username/email doesn't double the attempts.
+  const throttleKey = user ? `user:${user.id}` : `ident:${ident}`;
+  const lockedMs = loginLockRemainingMs(throttleKey);
+  if (lockedMs > 0) {
+    res.set('Retry-After', String(Math.ceil(lockedMs / 1000)));
+    throw new HttpError(429, 'Too many failed login attempts for this account. Try again shortly.');
+  }
+
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-  if (!user || !ok) throw new HttpError(401, 'Invalid username/email or password');
+  if (!user || !ok) {
+    recordLoginFailure(throttleKey);
+    throw new HttpError(401, 'Invalid username/email or password');
+  }
+  clearLoginFailures(throttleKey);
   if (!user.isActive) throw new HttpError(403, 'This account has been deactivated. Contact the sheriff.');
 
   await prisma.$transaction(async (tx) => {
@@ -48,7 +69,7 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
     });
   });
 
-  setSessionCookie(res, signSession(user.id));
+  setSessionCookie(res, signSession(user.id, user.tokenVersion));
   res.json({
     user: {
       id: user.id,
@@ -61,7 +82,10 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   });
 });
 
-authRouter.post('/logout', (_req, res) => {
+// Logging out bumps the user's tokenVersion, which ends all of their sessions
+// (including any copy of this cookie), then clears the cookie.
+authRouter.post('/logout', async (req, res) => {
+  await revokeSessionToken(req.cookies?.[config.cookieName]);
   clearSessionCookie(res);
   res.json({ ok: true });
 });

@@ -286,6 +286,92 @@ describe('user management', () => {
   });
 });
 
+describe('session revocation', () => {
+  const createUser = async (username: string, password = 'Password1') => {
+    const r = await call('POST', '/api/users', {
+      cookie: admin.cookie,
+      json: { username, email: `${username}@wanted.example`, displayName: username, password },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.user.id as number;
+  };
+  const meStatus = async (cookie: string) => (await call('GET', '/api/auth/me', { cookie })).status;
+
+  test('logout invalidates the token, including copies and other sessions', async () => {
+    await createUser('leaver');
+    const s1 = await login('leaver', 'Password1');
+    const s2 = await login('leaver', 'Password1');
+    assert.equal(await meStatus(s1.cookie), 200);
+    assert.equal((await call('POST', '/api/auth/logout', { cookie: s1.cookie })).status, 200);
+    assert.equal(await meStatus(s1.cookie), 401, 'a copied cookie stops working after logout');
+    assert.equal(await meStatus(s2.cookie), 401);
+    assert.equal(await meStatus((await login('leaver', 'Password1')).cookie), 200);
+  });
+
+  test('the Authorization: Bearer fallback is not accepted', async () => {
+    await createUser('bearer');
+    const { cookie } = await login('bearer', 'Password1');
+    const token = cookie.split('=')[1];
+    const r = await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+    assert.equal(r.status, 401);
+  });
+
+  test('changing password signs out other sessions but keeps the current one', async () => {
+    await createUser('changer');
+    const current = await login('changer', 'Password1');
+    const other = await login('changer', 'Password1');
+    const r = await call('POST', '/api/users/me/password', {
+      cookie: current.cookie,
+      json: { currentPassword: 'Password1', newPassword: 'Password2' },
+    });
+    assert.equal(r.status, 200);
+    const fresh = r.headers.get('set-cookie')!.split(';')[0];
+    assert.equal(await meStatus(fresh), 200, 'the re-issued cookie keeps the user signed in');
+    assert.equal(await meStatus(current.cookie), 401);
+    assert.equal(await meStatus(other.cookie), 401);
+    assert.equal(await meStatus((await login('changer', 'Password2')).cookie), 200);
+  });
+
+  test('admin password reset and deactivation revoke existing sessions', async () => {
+    const id = await createUser('resetme');
+    const before = await login('resetme', 'Password1');
+    assert.equal((await call('PATCH', `/api/users/${id}`, { cookie: admin.cookie, json: { password: 'Password3' } })).status, 200);
+    assert.equal(await meStatus(before.cookie), 401);
+
+    const s = await login('resetme', 'Password3');
+    await call('PATCH', `/api/users/${id}`, { cookie: admin.cookie, json: { isActive: false } });
+    await call('PATCH', `/api/users/${id}`, { cookie: admin.cookie, json: { isActive: true } });
+    assert.equal(await meStatus(s.cookie), 401, 'reactivation does not resurrect old sessions');
+
+    // Non-security edits leave sessions alone.
+    const keep = await login('resetme', 'Password3');
+    await call('PATCH', `/api/users/${id}`, { cookie: admin.cookie, json: { displayName: 'Renamed' } });
+    assert.equal(await meStatus(keep.cookie), 200);
+  });
+
+  test('an admin resetting their own password stays signed in', async () => {
+    const id = await createUser('selfadmin');
+    await call('PATCH', `/api/users/${id}`, { cookie: admin.cookie, json: { role: 'ADMIN' } });
+    const me = await login('selfadmin', 'Password1');
+    const r = await call('PATCH', `/api/users/${id}`, { cookie: me.cookie, json: { password: 'Password4' } });
+    assert.equal(r.status, 200);
+    assert.equal(await meStatus(me.cookie), 401);
+    assert.equal(await meStatus(r.headers.get('set-cookie')!.split(';')[0]), 200);
+  });
+
+  test('repeated failures lock the account, even with the right password, without affecting others', async () => {
+    await createUser('lockme');
+    for (let i = 0; i < 5; i++) {
+      const r = await call('POST', '/api/auth/login', { json: { identifier: 'lockme', password: `wrong${i}` } });
+      assert.equal(r.status, 401);
+    }
+    const locked = await call('POST', '/api/auth/login', { json: { identifier: 'lockme@wanted.example', password: 'Password1' } });
+    assert.equal(locked.status, 429, 'locked by account, whether addressed by username or email');
+    assert.ok(Number(locked.headers.get('retry-after')) > 0);
+    await login('marshal'); // other accounts on the same IP are unaffected
+  });
+});
+
 describe('leaderboard', () => {
   test('ranks users with consistent totals and unique headline titles', async () => {
     const r = await call('GET', '/api/leaderboard', { cookie: john.cookie });

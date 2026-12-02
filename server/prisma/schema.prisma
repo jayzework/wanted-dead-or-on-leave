@@ -61,6 +61,8 @@ model User {
   bio          String?   @db.VarChar(280)
   role         Role      @default(MEMBER)
   isActive     Boolean   @default(true)
+  // Bumped to revoke every outstanding session JWT (logout, password change, admin reset/deactivation).
+  tokenVersion Int       @default(0)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

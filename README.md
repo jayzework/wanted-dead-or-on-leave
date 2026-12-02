@@ -142,6 +142,8 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 
 - Passwords are hashed with bcrypt (cost 12). Login takes similar time whether or not the user exists.
 - The session JWT (HS256) lives in an httpOnly, SameSite=Lax cookie, with `Secure` set in production. The server refuses to start with a weak `JWT_SECRET`.
+- Sessions can be revoked: each JWT carries the user's `tokenVersion`, checked on every request. Logging out signs the user out everywhere. Changing a password signs out all other sessions. An admin password reset or deactivation ends all of that user's sessions. The token lifetime is still `JWT_EXPIRES_IN` (default 7 days), so keep it short if you need stolen-cookie exposure to be time-limited too.
+- Logins are rate-limited per IP and per account. After 5 consecutive failures an account is locked for 30s, doubling up to 15 minutes. The per-account counter is in memory, so it is per process and resets on restart.
 - Every protected endpoint checks permissions on the server (role, ownership, assignment). The UI only hides actions as a convenience.
 - Request bodies and queries are validated with zod. Database access goes only through Prisma's parameterised queries, which prevents SQL injection.
 - Uploads are limited to an image MIME whitelist, verified by magic bytes, capped in size, and saved under random filenames. Files are served with `nosniff` and a locked-down CSP, and failed requests clean up their upload.
@@ -157,8 +159,9 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 - upload magic-byte rejection
 - point awards, de-duplication and revocation
 - deactivation lock-out
+- session revocation (logout, password change, admin reset)
 - leaderboard consistency
-- login rate limiting
+- login rate limiting and per-account lockout
 
 ---
 

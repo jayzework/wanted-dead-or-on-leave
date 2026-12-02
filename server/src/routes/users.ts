@@ -14,7 +14,7 @@ import {
   paginationSchema,
   parse,
 } from '../lib/http.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
+import { isAdmin, requireRole, setSessionCookie, signSession } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { statsForUsers } from '../services/stats.js';
@@ -95,10 +95,13 @@ usersRouter.post('/me/password', async (req, res) => {
   const { currentPassword, newPassword } = parse(passwordSchema, req.body);
   const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
   if (!(await bcrypt.compare(currentPassword, me.passwordHash))) throw badRequest('Current password is incorrect');
-  await prisma.user.update({
+  // Bumping tokenVersion signs out every other session; this one gets a fresh cookie.
+  const { tokenVersion } = await prisma.user.update({
     where: { id: me.id },
-    data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+    data: { passwordHash: await bcrypt.hash(newPassword, 12), tokenVersion: { increment: 1 } },
+    select: { tokenVersion: true },
   });
+  setSessionCookie(res, signSession(me.id, tokenVersion));
   res.json({ ok: true });
 });
 
@@ -222,11 +225,17 @@ usersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   }
 
   const { password: newPassword, ...rest } = data;
-  const user = await prisma.$transaction(async (tx) => {
+  // A password reset or deactivation revokes all of the target's existing sessions.
+  const revokeSessions = Boolean(newPassword) || data.isActive === false;
+  const { tokenVersion, ...user } = await prisma.$transaction(async (tx) => {
     const u = await tx.user.update({
       where: { id },
-      data: { ...rest, ...(newPassword ? { passwordHash: await bcrypt.hash(newPassword, 12) } : {}) },
-      select: userSelect,
+      data: {
+        ...rest,
+        ...(newPassword ? { passwordHash: await bcrypt.hash(newPassword, 12) } : {}),
+        ...(revokeSessions ? { tokenVersion: { increment: 1 } } : {}),
+      },
+      select: { ...userSelect, tokenVersion: true },
     });
     const action =
       data.isActive === false && target.isActive
@@ -244,5 +253,7 @@ usersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
     });
     return u;
   });
+  // An admin resetting their own password stays signed in on this device.
+  if (revokeSessions && id === req.user!.id) setSessionCookie(res, signSession(id, tokenVersion));
   res.json({ user });
 });

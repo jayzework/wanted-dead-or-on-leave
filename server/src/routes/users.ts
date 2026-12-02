@@ -10,12 +10,11 @@ import {
   notFound,
   formBoolean,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
   publicUserSelect,
 } from '../lib/http.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
@@ -147,11 +146,13 @@ usersRouter.get('/:id/activity', async (req, res) => {
   if (id !== req.user!.id && !isAdmin(req)) throw forbidden('You can only view your own activity');
   const { page, pageSize } = parse(paginationSchema, req.query);
   const where = { actorId: id };
-  const [items, total] = await Promise.all([
-    prisma.activityLog.findMany({ where, orderBy: { createdAt: 'desc' }, ...paginate(page, pageSize) }),
-    prisma.activityLog.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, page, pageSize) });
+  res.json(
+    await paged(
+      { page, pageSize },
+      (window) => prisma.activityLog.findMany({ where, orderBy: { createdAt: 'desc' }, ...window }),
+      () => prisma.activityLog.count({ where }),
+    ),
+  );
 });
 
 // ---------- Admin user management ----------
@@ -165,26 +166,19 @@ usersRouter.get('/', requireRole('ADMIN'), async (req, res) => {
     }),
     req.query,
   );
-  const where: Prisma.UserWhereInput = {
-    ...(q.role ? { role: q.role } : {}),
-    ...(q.active ? { isActive: q.active === 'true' } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { username: { contains: q.search, mode: 'insensitive' } },
-            { displayName: { contains: q.search, mode: 'insensitive' } },
-            { email: { contains: q.search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total] = await Promise.all([
-    prisma.user.findMany({ where, select: userSelect, orderBy: { createdAt: 'asc' }, ...paginate(q.page, q.pageSize) }),
-    prisma.user.count({ where }),
-  ]);
+  const where: Prisma.UserWhereInput = compact({
+    role: q.role,
+    isActive: q.active === undefined ? undefined : q.active === 'true',
+    ...containsAny<Prisma.UserWhereInput>(q.search, ['username', 'displayName', 'email']),
+  });
+  const { items, ...meta } = await paged(
+    q,
+    (window) => prisma.user.findMany({ where, select: userSelect, orderBy: { createdAt: 'asc' }, ...window }),
+    () => prisma.user.count({ where }),
+  );
   const stats = await statsForUsers(prisma, items.map((u) => u.id));
   const byId = new Map(stats.map((s) => [s.userId, s]));
-  res.json({ items: items.map((u) => ({ ...u, points: byId.get(u.id)?.points ?? 0 })), ...pageMeta(total, q.page, q.pageSize) });
+  res.json({ items: items.map((u) => ({ ...u, points: byId.get(u.id)?.points ?? 0 })), ...meta });
 });
 
 usersRouter.post('/', requireRole('ADMIN'), async (req, res) => {

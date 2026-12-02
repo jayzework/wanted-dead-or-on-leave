@@ -6,15 +6,15 @@ import {
   badRequest,
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
   posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
@@ -25,7 +25,7 @@ export const sightingsRouter = Router();
 const notInFuture = (d: Date) => d.getTime() <= Date.now() + 5 * 60 * 1000;
 
 const createSchema = z.object({
-  posterId: z.coerce.number().int().positive(),
+  posterId: idParam,
   location: z.string().trim().min(1, 'Location is required').max(160),
   seenAt: z.coerce
     .date({ errorMap: () => ({ message: 'A valid date and time is required' }) })
@@ -52,33 +52,28 @@ sightingsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
       status: z.nativeEnum(VerificationStatus).optional(),
-      posterId: z.coerce.number().int().positive().optional(),
-      reporterId: z.coerce.number().int().positive().optional(),
+      posterId: idParam.optional(),
+      reporterId: idParam.optional(),
       search: optionalString(80),
     }),
     req.query,
   );
-  const where: Prisma.SightingWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.posterId ? { posterId: q.posterId } : {}),
-    ...(q.reporterId ? { reporterId: q.reporterId } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { location: { contains: q.search, mode: 'insensitive' } },
-            { description: { contains: q.search, mode: 'insensitive' } },
-            { poster: { alias: { contains: q.search, mode: 'insensitive' } } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total, counts] = await Promise.all([
-    prisma.sighting.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...paginate(q.page, q.pageSize) }),
-    prisma.sighting.count({ where }),
+  const where: Prisma.SightingWhereInput = compact({
+    status: q.status,
+    posterId: q.posterId,
+    reporterId: q.reporterId,
+    ...containsAny<Prisma.SightingWhereInput>(q.search, ['location', 'description', 'poster.alias']),
+  });
+  const [{ items, ...meta }, counts] = await Promise.all([
+    paged(
+      q,
+      (window) => prisma.sighting.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...window }),
+      () => prisma.sighting.count({ where }),
+    ),
     prisma.sighting.groupBy({ by: ['status'], _count: { _all: true } }),
   ]);
   const statusCounts = Object.fromEntries(counts.map((c) => [c.status, c._count._all]));
-  res.json({ items, statusCounts, ...pageMeta(total, q.page, q.pageSize) });
+  res.json({ items, statusCounts, ...meta });
 });
 
 sightingsRouter.get('/:id', async (req, res) => {

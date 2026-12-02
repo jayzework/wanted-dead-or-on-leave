@@ -5,14 +5,14 @@ import { prisma } from '../lib/prisma.js';
 import {
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
   publicUserSelect,
 } from '../lib/http.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
@@ -32,7 +32,7 @@ const STATUS_LABEL: Record<PosterStatus, string> = {
 
 const optionalId = z.preprocess(
   (v) => (v === '' || v === 'null' || v === null ? null : v),
-  z.coerce.number().int().positive().nullable().optional(),
+  idParam.nullable().optional(),
 );
 
 const posterSchema = z.object({
@@ -56,7 +56,7 @@ const listSchema = paginationSchema.extend({
   search: optionalString(80),
   status: statusSchema.optional(),
   threatLevel: threatSchema.optional(),
-  createdBy: z.coerce.number().int().positive().optional(),
+  createdBy: idParam.optional(),
   sort: z.enum(['newest', 'oldest', 'bounty', 'lastSeen']).default('newest'),
 });
 
@@ -67,32 +67,25 @@ const listInclude = {
 
 postersRouter.get('/', async (req, res) => {
   const q = parse(listSchema, req.query);
-  const where: Prisma.WantedPosterWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.threatLevel ? { threatLevel: q.threatLevel } : {}),
-    ...(q.createdBy ? { createdById: q.createdBy } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { targetName: { contains: q.search, mode: 'insensitive' } },
-            { alias: { contains: q.search, mode: 'insensitive' } },
-            { reason: { contains: q.search, mode: 'insensitive' } },
-            { lastSeenLocation: { contains: q.search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
-  };
+  const where: Prisma.WantedPosterWhereInput = compact({
+    status: q.status,
+    threatLevel: q.threatLevel,
+    createdById: q.createdBy,
+    ...containsAny<Prisma.WantedPosterWhereInput>(q.search, ['targetName', 'alias', 'reason', 'lastSeenLocation']),
+  });
   const orderBy: Prisma.WantedPosterOrderByWithRelationInput[] = {
     newest: [{ createdAt: 'desc' as const }],
     oldest: [{ createdAt: 'asc' as const }],
     bounty: [{ bounty: 'desc' as const }, { createdAt: 'desc' as const }],
     lastSeen: [{ lastSeenAt: 'desc' as const }],
   }[q.sort];
-  const [items, total] = await Promise.all([
-    prisma.wantedPoster.findMany({ where, include: listInclude, orderBy, ...paginate(q.page, q.pageSize) }),
-    prisma.wantedPoster.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, q.page, q.pageSize) });
+  res.json(
+    await paged(
+      q,
+      (window) => prisma.wantedPoster.findMany({ where, include: listInclude, orderBy, ...window }),
+      () => prisma.wantedPoster.count({ where }),
+    ),
+  );
 });
 
 /** Lightweight list for dropdowns. */

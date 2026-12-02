@@ -6,15 +6,15 @@ import {
   badRequest,
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
   posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty } from '../services/bounty.js';
@@ -31,7 +31,7 @@ const LABEL: Record<InvestigationStatus, string> = {
 
 const nullableId = z.preprocess(
   (v) => (v === '' || v === null ? null : v),
-  z.coerce.number().int().positive().nullable(),
+  idParam.nullable(),
 );
 
 const createSchema = z.object({
@@ -66,36 +66,25 @@ investigationsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
       status: statusSchema.optional(),
-      posterId: z.coerce.number().int().positive().optional(),
-      investigatorId: z.coerce.number().int().positive().optional(),
+      posterId: idParam.optional(),
+      investigatorId: idParam.optional(),
       search: optionalString(80),
     }),
     req.query,
   );
-  const where: Prisma.InvestigationWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.posterId ? { posterId: q.posterId } : {}),
-    ...(q.investigatorId ? { investigatorId: q.investigatorId } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { title: { contains: q.search, mode: 'insensitive' } },
-            { description: { contains: q.search, mode: 'insensitive' } },
-            { poster: { alias: { contains: q.search, mode: 'insensitive' } } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total] = await Promise.all([
-    prisma.investigation.findMany({
-      where,
-      include: listInclude,
-      orderBy: { updatedAt: 'desc' },
-      ...paginate(q.page, q.pageSize),
-    }),
-    prisma.investigation.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, q.page, q.pageSize) });
+  const where: Prisma.InvestigationWhereInput = compact({
+    status: q.status,
+    posterId: q.posterId,
+    investigatorId: q.investigatorId,
+    ...containsAny<Prisma.InvestigationWhereInput>(q.search, ['title', 'description', 'poster.alias']),
+  });
+  res.json(
+    await paged(
+      q,
+      (window) => prisma.investigation.findMany({ where, include: listInclude, orderBy: { updatedAt: 'desc' }, ...window }),
+      () => prisma.investigation.count({ where }),
+    ),
+  );
 });
 
 investigationsRouter.get('/:id', async (req, res) => {

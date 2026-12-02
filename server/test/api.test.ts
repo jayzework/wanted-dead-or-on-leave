@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
+import { rankUsers } from '../src/services/stats.js';
 
 const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
 let server: Server;
@@ -297,6 +298,51 @@ describe('leaderboard', () => {
     assert.equal(new Set(headline).size, headline.length);
     const monthly = await call('GET', '/api/leaderboard?period=month', { cookie: john.cookie });
     assert.equal(monthly.status, 200);
+  });
+
+  test('profile rank matches the leaderboard rank (ties, tie-breakers, inactive users)', async () => {
+    const mk = (username: string, isActive = true) =>
+      prisma.user.create({
+        data: { username, email: `${username}@wanted.example`, displayName: username, passwordHash: 'x', isActive },
+      });
+    // Two active users tied on points but with different tie-breaker stats, plus an
+    // inactive user who would top the board if inactive users were counted.
+    const [tieA, tieB, ghost] = await Promise.all([mk('rank_tie_a'), mk('rank_tie_b'), mk('rank_ghost', false)]);
+    await prisma.bountyTransaction.createMany({
+      data: [
+        { userId: tieA.id, points: 10, reason: 'POSTER_CREATED', referenceId: 900001, description: 'tie' },
+        { userId: tieB.id, points: 5, reason: 'SIGHTING_VERIFIED', referenceId: 900002, description: 'tie' },
+        { userId: tieB.id, points: 5, reason: 'SIGHTING_VERIFIED', referenceId: 900003, description: 'tie' },
+        { userId: ghost.id, points: 1_000_000, reason: 'CAPTURE_INFO', referenceId: 900004, description: 'ghost' },
+      ],
+    });
+
+    const lb = await call('GET', '/api/leaderboard', { cookie: admin.cookie });
+    const rows = lb.body.rows as { rank: number; userId: number }[];
+    assert.ok(!rows.some((r) => r.userId === ghost.id), 'inactive users are not on the leaderboard');
+    const rankOf = new Map(rows.map((r) => [r.userId, r.rank]));
+    assert.equal(rankOf.get(tieA.id), rankOf.get(tieB.id), 'tied users share a rank');
+    assert.equal(rows[0].rank, 1);
+    for (const row of rows) {
+      const p = await call('GET', `/api/users/${row.userId}`, { cookie: admin.cookie });
+      assert.equal(p.status, 200);
+      assert.equal(p.body.stats.rank, row.rank, `profile rank of user ${row.userId}`);
+    }
+    const g = await call('GET', `/api/users/${ghost.id}`, { cookie: admin.cookie });
+    assert.equal(g.status, 200);
+    assert.equal(g.body.stats.rank, null, 'inactive users are unranked');
+  });
+
+  test('rankUsers uses competition ranking and does not mutate its input', () => {
+    const s = (userId: number, points: number) => ({
+      userId, points, postersCreated: 0, verifiedSightings: 0, captures: 0, solvedInvestigations: 0,
+    });
+    const input = [s(3, 5), s(1, 20), s(2, 20), s(4, 0)];
+    const before = input.map((x) => x.userId);
+    const ranked = rankUsers(input);
+    assert.deepEqual(input.map((x) => x.userId), before);
+    assert.deepEqual(ranked.map((x) => [x.userId, x.rank]), [[1, 1], [2, 1], [3, 3], [4, 4]]);
+    assert.ok(!('rank' in input[0]));
   });
 });
 

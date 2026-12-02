@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { forbidden, pageMeta, paginate, paginationSchema, parse } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
-import { assignTitles, monthRange, statsForUsers } from '../services/stats.js';
+import { assignTitles, monthRange, rankUsers, statsForUsers } from '../services/stats.js';
 import { POINTS } from '../services/bounty.js';
 
 export const leaderboardRouter = Router();
@@ -29,26 +29,13 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
   });
   const range = q.period === 'month' ? monthRange(q.month) : undefined;
   const stats = await statsForUsers(prisma, users.map((u) => u.id), range);
-  stats.sort(
-    (a, b) =>
-      b.points - a.points ||
-      b.solvedInvestigations - a.solvedInvestigations ||
-      b.verifiedSightings - a.verifiedSightings ||
-      a.userId - b.userId,
-  );
+  const ranked = rankUsers(stats);
   const byId = new Map(users.map((u) => [u.id, u]));
-  const titles = assignTitles(stats);
+  const titles = assignTitles(ranked);
 
-  // Standard competition ranking: ties share a rank.
-  let lastPoints = -1;
-  let lastRank = 0;
-  const rows = stats.map((s, i) => {
-    const rank = s.points === lastPoints ? lastRank : i + 1;
-    lastPoints = s.points;
-    lastRank = rank;
+  const rows = ranked.map((s) => {
     const u = byId.get(s.userId)!;
     return {
-      rank,
       ...s,
       title: titles.get(s.userId)!,
       user: { id: u.id, username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, role: u.role },

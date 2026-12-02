@@ -97,3 +97,30 @@ export function assignTitles(ranked: UserStats[]): Map<number, string> {
   }
   return titles;
 }
+
+export type RankedUserStats = UserStats & { rank: number };
+
+/**
+ * Leaderboard order: points, then solved investigations, verified sightings and
+ * user id as tie-breakers. Ranks use standard competition ranking on points
+ * (ties share a rank, the next rank skips: 1, 1, 3). Returns a new array and
+ * never mutates the input. Callers pass stats for active users only, so the
+ * leaderboard and profile pages always agree.
+ */
+export function rankUsers(stats: readonly UserStats[]): RankedUserStats[] {
+  const sorted = [...stats].sort(
+    (a, b) =>
+      b.points - a.points ||
+      b.solvedInvestigations - a.solvedInvestigations ||
+      b.verifiedSightings - a.verifiedSightings ||
+      a.userId - b.userId,
+  );
+  let lastPoints: number | undefined;
+  let lastRank = 0;
+  return sorted.map((s, i) => {
+    const rank = s.points === lastPoints ? lastRank : i + 1;
+    lastPoints = s.points;
+    lastRank = rank;
+    return { ...s, rank };
+  });
+}

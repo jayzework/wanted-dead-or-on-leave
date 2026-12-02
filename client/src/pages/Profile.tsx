@@ -13,7 +13,7 @@ import { useApi } from '../lib/useApi';
 
 interface ProfileData {
   user: User;
-  stats: UserStats & { rank: number };
+  stats: UserStats & { rank: number | null }; // null: inactive accounts are not ranked
   achievements: { id: number; awardedAt: string; achievement: Achievement }[];
   transactions: BountyTransaction[];
 }
@@ -72,7 +72,7 @@ export function ProfilePage() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-        <StatCard label="Bounty points" value={fmtNumber(stats.points)} icon="💰" hint={`Rank #${stats.rank} of all deputies`} accent="gold" />
+        <StatCard label="Bounty points" value={fmtNumber(stats.points)} icon="💰" hint={stats.rank === null ? 'Unranked (inactive account)' : `Rank #${stats.rank} of all deputies`} accent="gold" />
         <StatCard label="Posters created" value={stats.postersCreated} icon="📜" accent="saddle" />
         <StatCard label="Verified sightings" value={stats.verifiedSightings} icon="👀" accent="sage" />
         <StatCard label="Cases solved" value={stats.solvedInvestigations} icon="🔎" accent="rust" />

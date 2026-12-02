@@ -17,7 +17,7 @@ import {
 import { isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
-import { statsForUsers } from '../services/stats.js';
+import { rankUsers, statsForUsers } from '../services/stats.js';
 
 export const usersRouter = Router();
 
@@ -121,7 +121,7 @@ usersRouter.get('/:id', async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id }, select: userSelect });
   if (!user) throw notFound('User');
 
-  const [[stats], achievements, transactions, allStats] = await Promise.all([
+  const [[stats], achievements, transactions, ranking] = await Promise.all([
     statsForUsers(prisma, [id]),
     prisma.userAchievement.findMany({
       where: { userId: id },
@@ -129,9 +129,15 @@ usersRouter.get('/:id', async (req, res) => {
       orderBy: { awardedAt: 'desc' },
     }),
     prisma.bountyTransaction.findMany({ where: { userId: id }, orderBy: { createdAt: 'desc' }, take: 50 }),
-    statsForUsers(prisma, (await prisma.user.findMany({ select: { id: true } })).map((u) => u.id)),
+    // Same ranking as the leaderboard: active users only. Inactive users are unranked.
+    user.isActive
+      ? prisma.user
+          .findMany({ where: { isActive: true }, select: { id: true } })
+          .then((active) => statsForUsers(prisma, active.map((u) => u.id)))
+          .then(rankUsers)
+      : [],
   ]);
-  const rank = allStats.sort((a, b) => b.points - a.points).findIndex((s) => s.userId === id) + 1;
+  const rank = ranking.find((s) => s.userId === id)?.rank ?? null;
   res.json({ user, stats: { ...stats, rank }, achievements, transactions });
 });
 

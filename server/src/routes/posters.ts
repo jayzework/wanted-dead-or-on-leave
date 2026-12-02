@@ -16,7 +16,7 @@ import {
 import { isAdmin } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
-import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bounty.js';
+import { awardBounty, awardCaptureBounties, revokeBounty, revokeForPoster } from '../services/bounty.js';
 
 export const postersRouter = Router();
 
@@ -230,6 +230,8 @@ postersRouter.delete('/:id', async (req, res) => {
       referenceId: id,
       why: `poster “${existing.alias}” was torn down`,
     });
+    // ...and so is everything earned through its sightings, investigations and capture.
+    await revokeForPoster(tx, id, existing.alias);
     await tx.wantedPoster.delete({ where: { id } }); // cascades to sightings & investigations
     await logActivity(tx, {
       actorId: me.id,

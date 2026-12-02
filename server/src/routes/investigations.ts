@@ -16,7 +16,7 @@ import {
 } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
-import { awardBounty } from '../services/bounty.js';
+import { awardBounty, revokeBounty } from '../services/bounty.js';
 
 export const investigationsRouter = Router();
 
@@ -207,6 +207,12 @@ investigationsRouter.delete('/:id', async (req, res) => {
     throw forbidden('Only the case creator or an administrator can delete this case');
   }
   await prisma.$transaction(async (tx) => {
+    // Solving points go with the case, so cases can't be farmed by solve/delete.
+    await revokeBounty(tx, {
+      reason: 'INVESTIGATION_SOLVED',
+      referenceId: id,
+      why: `case “${existing.title}” was shredded`,
+    });
     await tx.investigation.delete({ where: { id } });
     await logActivity(tx, {
       actorId: me.id,

@@ -252,6 +252,86 @@ describe('investigations', () => {
   });
 });
 
+describe('deleting records revokes the bounties tied to them', () => {
+  const revocations = (userId: number, reason: string, entityId: number) =>
+    prisma.activityLog.count({
+      where: { actorId: userId, action: 'BOUNTY_REVOKED', entityType: 'BOUNTY', entityId, metadata: { path: ['reason'], equals: reason } },
+    });
+
+  async function createPoster(cookie: string, alias: string) {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({
+      targetName: 'Revocation Target',
+      alias,
+      description: 'Here to test the ledger.',
+      lastSeenLocation: 'Accounts',
+      lastSeenAt: new Date().toISOString(),
+      reason: 'Point farming.',
+      bounty: '10',
+      threatLevel: 'SUSPICIOUS',
+    }))
+      fd.append(k, v);
+    const r = await call('POST', '/api/posters', { cookie, form: fd });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.poster.id as number;
+  }
+
+  async function solvedInvestigation(posterId: number, investigatorId: number) {
+    const created = await call('POST', '/api/investigations', {
+      cookie: admin.cookie,
+      json: { title: 'Ledger case', posterId, investigatorId, description: 'Testing revocation' },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const id = created.body.investigation.id as number;
+    const solved = await call('PATCH', `/api/investigations/${id}`, { cookie: admin.cookie, json: { status: 'SOLVED' } });
+    assert.equal(solved.status, 200, JSON.stringify(solved.body));
+    return id;
+  }
+
+  test('deleting a solved investigation revokes the 100 solving points', async () => {
+    const posterId = await createPoster(admin.cookie, 'The Case Shredder');
+    const before = await points(john.user.id);
+    const id = await solvedInvestigation(posterId, john.user.id);
+    assert.equal(await points(john.user.id), before + 100);
+
+    assert.equal((await call('DELETE', `/api/investigations/${id}`, { cookie: admin.cookie })).status, 204);
+    assert.equal(await points(john.user.id), before);
+    assert.equal(await revocations(john.user.id, 'INVESTIGATION_SOLVED', id), 1);
+    await call('DELETE', `/api/posters/${posterId}`, { cookie: admin.cookie });
+  });
+
+  test('deleting a poster revokes sighting, capture and solved-investigation points of its children', async () => {
+    const posterId = await createPoster(john.cookie, 'The Ledger Farmer');
+    const before = await points(mei.user.id);
+
+    const fd = new FormData();
+    fd.append('posterId', String(posterId));
+    fd.append('location', 'Accounts');
+    fd.append('description', 'Counting points.');
+    fd.append('seenAt', new Date().toISOString());
+    const s = await call('POST', '/api/sightings', { cookie: mei.cookie, form: fd });
+    assert.equal(s.status, 201);
+    const sightingId = s.body.sighting.id as number;
+    assert.equal(
+      (await call('POST', `/api/sightings/${sightingId}/review`, { cookie: admin.cookie, json: { status: 'VERIFIED' } })).status,
+      200,
+    );
+
+    const capture = new FormData();
+    capture.append('status', 'CAPTURED');
+    assert.equal((await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: capture })).status, 200);
+
+    const investigationId = await solvedInvestigation(posterId, mei.user.id);
+    assert.equal(await points(mei.user.id), before + 20 + 50 + 100);
+
+    assert.equal((await call('DELETE', `/api/posters/${posterId}`, { cookie: john.cookie })).status, 204);
+    assert.equal(await points(mei.user.id), before);
+    assert.equal(await revocations(mei.user.id, 'SIGHTING_VERIFIED', sightingId), 1);
+    assert.equal(await revocations(mei.user.id, 'CAPTURE_INFO', posterId), 1);
+    assert.equal(await revocations(mei.user.id, 'INVESTIGATION_SOLVED', investigationId), 1);
+  });
+});
+
 describe('user management', () => {
   test('admin creates, deactivates and the user is locked out immediately', async () => {
     const r = await call('POST', '/api/users', {

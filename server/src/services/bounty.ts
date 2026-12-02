@@ -82,3 +82,22 @@ export async function awardCaptureBounties(tx: Tx, posterId: number, alias: stri
     });
   }
 }
+
+/**
+ * Before a poster is deleted (cascading to its sightings and investigations),
+ * reverse every bounty earned through it so no orphaned points remain:
+ * SIGHTING_VERIFIED per sighting, INVESTIGATION_SOLVED per investigation and
+ * CAPTURE_INFO for the poster itself. POSTER_CREATED is handled by the caller.
+ */
+export async function revokeForPoster(tx: Tx, posterId: number, alias: string) {
+  const sightings = await tx.sighting.findMany({ where: { posterId }, select: { id: true } });
+  const investigations = await tx.investigation.findMany({ where: { posterId }, select: { id: true } });
+  const why = `poster “${alias}” was torn down`;
+  for (const s of sightings) {
+    await revokeBounty(tx, { reason: 'SIGHTING_VERIFIED', referenceId: s.id, why });
+  }
+  for (const i of investigations) {
+    await revokeBounty(tx, { reason: 'INVESTIGATION_SOLVED', referenceId: i.id, why });
+  }
+  await revokeBounty(tx, { reason: 'CAPTURE_INFO', referenceId: posterId, why });
+}

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, api, toFormData } from '../api/client';
 import type { PosterRef, Sighting } from '../api/types';
 import { useUi } from '../context/UiContext';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 import { fromLocalInput, toLocalInput } from '../lib/format';
 import { ImagePicker } from './ImagePicker';
 import { Modal } from './Modal';
@@ -39,8 +40,9 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
     setErrors({});
   }, [open, editing, presetPosterId]);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     const errs: Record<string, string> = {};
     if (!posterId) errs.posterId = 'Who did you see?';
     if (!location.trim()) errs.location = 'Where were they?';
@@ -48,7 +50,7 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
     if (!seenAt) errs.seenAt = 'When was this?';
     else if (new Date(seenAt).getTime() > Date.now() + 5 * 60_000) errs.seenAt = 'Sightings cannot be in the future';
     setErrors(errs);
-    if (Object.keys(errs).length) return;
+    if (Object.keys(errs).length) return focusFirstInvalid(formEl);
 
     setSaving(true);
     try {
@@ -68,6 +70,7 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
+        focusFirstInvalid(formEl);
       }
       toast(err instanceof ApiError ? err.message : 'Could not save sighting', 'error');
     } finally {
@@ -80,7 +83,7 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
   return (
     <Modal open={open} onClose={onClose} title={editing ? 'Edit sighting' : 'Report a sighting'}>
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Person being reported *" error={errors.posterId}>
+        <Field label="Person being reported" required error={errors.posterId}>
           <select className="input" value={posterId} onChange={(e) => setPosterId(e.target.value)} disabled={!!editing || !!presetPosterId}>
             <option value="">— Choose a wanted individual —</option>
             {selectable.map((p) => (
@@ -91,14 +94,14 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Location *" error={errors.location}>
+          <Field label="Location" required error={errors.location}>
             <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={160} placeholder="e.g. Behind the photocopier" />
           </Field>
-          <Field label="Date & time *" error={errors.seenAt}>
+          <Field label="Date & time" required error={errors.seenAt}>
             <input className="input" type="datetime-local" value={seenAt} max={toLocalInput()} onChange={(e) => setSeenAt(e.target.value)} />
           </Field>
         </div>
-        <Field label="What did you see? *" error={errors.description}>
+        <Field label="What did you see?" required error={errors.description}>
           <textarea className="input min-h-28" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
         </Field>
         <ImagePicker

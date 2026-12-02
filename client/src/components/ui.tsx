@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 import type { InvestigationStatus, PosterStatus, PublicUser, ThreatLevel, VerificationStatus } from '../api/types';
 import { INVESTIGATION, POSTER_STATUS, THREAT, VERIFICATION, initials } from '../lib/format';
 
@@ -201,24 +201,69 @@ export function Pagination({ page, totalPages, onChange }: { page: number; total
   );
 }
 
+interface FieldChildProps {
+  id?: string;
+  className?: string;
+  'aria-invalid'?: boolean;
+  'aria-required'?: boolean;
+  'aria-describedby'?: string;
+}
+
+/**
+ * Labelled form control. Wraps exactly one input/select/textarea and wires it up for assistive tech:
+ * the label is linked via `htmlFor`, and the control receives an `id`, `aria-invalid`, `aria-required`
+ * and `aria-describedby` pointing at the hint / error text.
+ */
 export function Field({
   label,
   error,
   children,
   hint,
+  required = false,
 }: {
   label: string;
   error?: string;
-  children: ReactNode;
+  children: ReactElement<FieldChildProps>;
   hint?: string;
+  /** Shows a visual asterisk (hidden from screen readers) and sets `aria-required` on the control. */
+  required?: boolean;
 }) {
+  const baseId = useId();
+  const child = Children.only(children);
+  const inputId = child.props.id ?? `${baseId}-input`;
+  const hintId = `${baseId}-hint`;
+  const errorId = `${baseId}-error`;
+  const showHint = !!hint && !error;
+  const describedBy = [child.props['aria-describedby'], showHint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
+
   return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
-      {hint && !error && <span className="mt-1 block text-xs text-ink-soft/80">{hint}</span>}
-      {error && <span className="field-error">{error}</span>}
-    </label>
+    <div className="block">
+      <label htmlFor={inputId} className="label">
+        {label}
+        {required && (
+          <span className="ml-0.5 text-rust-600" aria-hidden>
+            *
+          </span>
+        )}
+      </label>
+      {cloneElement(child, {
+        id: inputId,
+        'aria-invalid': error ? true : undefined,
+        'aria-required': required || undefined,
+        'aria-describedby': describedBy,
+        className: [child.props.className, 'aria-invalid:border-rust-600'].filter(Boolean).join(' '),
+      })}
+      {showHint && (
+        <span id={hintId} className="mt-1 block text-xs text-ink-soft/80">
+          {hint}
+        </span>
+      )}
+      {error && (
+        <span id={errorId} role="alert" className="field-error block">
+          {error}
+        </span>
+      )}
+    </div>
   );
 }
 

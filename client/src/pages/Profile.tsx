@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal';
 import { Avatar, ErrorState, Field, Loading, Pagination, RoleBadge, Spinner, StatCard } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 import { BOUNTY_REASON, fmtDate, fmtNumber, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
 
@@ -180,11 +181,15 @@ function EditProfileModal({ open, user, onClose, onSaved }: { open: boolean; use
   const [email, setEmail] = useState(user.email);
   const [bio, setBio] = useState(user.bio ?? '');
   const [avatar, setAvatar] = useState<File | null>(null);
+  const [nameError, setNameError] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!displayName.trim()) return toast('Display name is required', 'error');
+    if (!displayName.trim()) {
+      setNameError('Display name is required');
+      return focusFirstInvalid(e.currentTarget);
+    }
     setSaving(true);
     try {
       await api.patch('/users/me', toFormData({ displayName, email, bio, ...(avatar ? { avatar } : {}) }));
@@ -200,8 +205,16 @@ function EditProfileModal({ open, user, onClose, onSaved }: { open: boolean; use
     <Modal open={open} onClose={onClose} title="Edit your profile">
       <form onSubmit={submit} className="space-y-4">
         <ImagePicker label="Profile photograph" currentUrl={user.avatarUrl} shape="circle" onChange={(f) => setAvatar(f)} />
-        <Field label="Display name">
-          <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} />
+        <Field label="Display name" required error={nameError}>
+          <input
+            className="input"
+            value={displayName}
+            onChange={(e) => {
+              setDisplayName(e.target.value);
+              setNameError(undefined);
+            }}
+            maxLength={80}
+          />
         </Field>
         <Field label="Email">
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -228,13 +241,18 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
   const [next, setNext] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{ current?: string; next?: string; confirm?: string }>({});
   const [saving, setSaving] = useState(false);
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
-    if (next !== confirmPw) return setError('New passwords do not match');
-    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return setError('At least 8 characters with a letter and a number');
+    const errs: typeof fieldErrors = {};
+    if (!current) errs.current = 'Enter your current password';
+    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) errs.next = 'At least 8 characters with a letter and a number';
+    if (next !== confirmPw) errs.confirm = 'New passwords do not match';
+    setFieldErrors(errs);
+    if (Object.keys(errs).length) return focusFirstInvalid(e.currentTarget);
     setSaving(true);
     try {
       await api.post('/users/me/password', { currentPassword: current, newPassword: next });
@@ -253,21 +271,52 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Modal open={open} onClose={onClose} title="Change password" size="sm">
       <form onSubmit={submit} className="space-y-4">
-        {error && <div className="rounded border border-rust-600/40 bg-rust-600/10 px-3 py-2 text-sm text-rust-600">{error}</div>}
-        <Field label="Current password">
-          <input className="input" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+        {error && (
+          <div role="alert" className="rounded border border-rust-600/40 bg-rust-600/10 px-3 py-2 text-sm text-rust-600">
+            {error}
+          </div>
+        )}
+        <Field label="Current password" required error={fieldErrors.current}>
+          <input
+            className="input"
+            type="password"
+            value={current}
+            onChange={(e) => {
+              setCurrent(e.target.value);
+              setFieldErrors((f) => ({ ...f, current: undefined }));
+            }}
+            autoComplete="current-password"
+          />
         </Field>
-        <Field label="New password">
-          <input className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+        <Field label="New password" required error={fieldErrors.next} hint="At least 8 characters with a letter and a number">
+          <input
+            className="input"
+            type="password"
+            value={next}
+            onChange={(e) => {
+              setNext(e.target.value);
+              setFieldErrors((f) => ({ ...f, next: undefined }));
+            }}
+            autoComplete="new-password"
+          />
         </Field>
-        <Field label="Confirm new password">
-          <input className="input" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" />
+        <Field label="Confirm new password" required error={fieldErrors.confirm}>
+          <input
+            className="input"
+            type="password"
+            value={confirmPw}
+            onChange={(e) => {
+              setConfirmPw(e.target.value);
+              setFieldErrors((f) => ({ ...f, confirm: undefined }));
+            }}
+            autoComplete="new-password"
+          />
         </Field>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn-primary" disabled={saving || !current || !next}>
+          <button className="btn-primary" disabled={saving}>
             {saving && <Spinner />} Change password
           </button>
         </div>

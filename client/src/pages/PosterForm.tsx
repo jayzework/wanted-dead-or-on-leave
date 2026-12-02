@@ -6,6 +6,7 @@ import { ImagePicker } from '../components/ImagePicker';
 import { ErrorState, Field, Loading, PageHeader, Spinner } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
+import { focusFirstInvalid } from '../lib/focusFirstInvalid';
 import { POSTER_STATUS, THREAT, fromLocalInput, toLocalInput } from '../lib/format';
 
 interface FormState {
@@ -106,11 +107,15 @@ export function PosterFormPage() {
     setForm((f) => ({ ...f, targetUserId: uid, targetName: person && !f.targetName ? person.displayName.replace(/\s*“.*?”\s*/, ' ').trim() : f.targetName }));
   };
 
-  const submit = async (e: FormEvent) => {
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const formEl = e.currentTarget;
     const errs = validate(form);
     setErrors(errs);
-    if (Object.keys(errs).length) return toast('Please fix the highlighted fields', 'error');
+    if (Object.keys(errs).length) {
+      focusFirstInvalid(formEl);
+      return toast('Please fix the highlighted fields', 'error');
+    }
 
     setSaving(true);
     try {
@@ -130,6 +135,7 @@ export function PosterFormPage() {
       if (err instanceof ApiError) {
         if (err.fieldErrors) {
           setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])) as Errors);
+          focusFirstInvalid(formEl);
         }
         toast(err.message, 'error');
       } else toast('Save failed', 'error');
@@ -149,10 +155,10 @@ export function PosterFormPage() {
       />
       <form onSubmit={submit} className="card space-y-6 p-6 sm:p-8" noValidate>
         <div className="grid gap-5 md:grid-cols-2">
-          <Field label="Target name *" error={errors.targetName}>
+          <Field label="Target name" required error={errors.targetName}>
             <input className="input" value={form.targetName} onChange={(e) => set('targetName', e.target.value)} maxLength={80} />
           </Field>
-          <Field label="Nickname / alias *" error={errors.alias} hint="e.g. The Meeting Escaper">
+          <Field label="Nickname / alias" required error={errors.alias} hint="e.g. The Meeting Escaper">
             <input className="input" value={form.alias} onChange={(e) => set('alias', e.target.value)} maxLength={80} />
           </Field>
           <Field label="Link to a deputy (optional)" hint="If the target is one of the app’s users">
@@ -165,23 +171,23 @@ export function PosterFormPage() {
               ))}
             </select>
           </Field>
-          <Field label="Bounty (points) *" error={errors.bounty}>
+          <Field label="Bounty (points)" required error={errors.bounty}>
             <input className="input" type="number" min={1} max={1000000} step={1} value={form.bounty} onChange={(e) => set('bounty', e.target.value)} />
           </Field>
         </div>
 
-        <Field label="Reason for being wanted *" error={errors.reason}>
+        <Field label="Reason for being wanted" required error={errors.reason}>
           <textarea className="input min-h-20" value={form.reason} onChange={(e) => set('reason', e.target.value)} maxLength={500} />
         </Field>
-        <Field label="Description *" error={errors.description} hint="Distinguishing features, known habits, preferred snacks…">
+        <Field label="Description" required error={errors.description} hint="Distinguishing features, known habits, preferred snacks…">
           <textarea className="input min-h-28" value={form.description} onChange={(e) => set('description', e.target.value)} maxLength={4000} />
         </Field>
 
         <div className="grid gap-5 md:grid-cols-2">
-          <Field label="Last seen location *" error={errors.lastSeenLocation}>
+          <Field label="Last seen location" required error={errors.lastSeenLocation}>
             <input className="input" value={form.lastSeenLocation} onChange={(e) => set('lastSeenLocation', e.target.value)} maxLength={160} />
           </Field>
-          <Field label="Last seen date & time *" error={errors.lastSeenAt}>
+          <Field label="Last seen date & time" required error={errors.lastSeenAt}>
             <input className="input" type="datetime-local" value={form.lastSeenAt} onChange={(e) => set('lastSeenAt', e.target.value)} />
           </Field>
           <Field label="Threat level (entirely fictional)">

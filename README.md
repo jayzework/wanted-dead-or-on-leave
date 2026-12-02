@@ -10,6 +10,12 @@ It looks like a Wild West sheriff's office crossed with a detective's evidence b
 
 > All characters, accusations and threat levels are jokes. No deputies were harmed.
 
+## Demo
+
+[![Demo: log in, dashboard, wanted posters, and the sheriff verifying a sighting for +20 bounty points](docs/media/preview.gif)](docs/media/demo.mp4)
+
+▶ **[Watch the full 90-second demo (MP4)](docs/media/demo.mp4)**. A member reports a sighting, the sheriff verifies it, the bounty lands on the leaderboard, and a note is added to an investigation.
+
 **Stack:**
 - React 19 + TypeScript + Tailwind CSS 4 (Vite)
 - Node.js + Express 5 (TypeScript)

@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: wanted-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wanted
+      POSTGRES_PASSWORD: wanted
+      POSTGRES_DB: wanted
+    ports:
+      - "5433:5432"
+    volumes:
+      - wanted-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wanted -d wanted"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  wanted-pgdata:

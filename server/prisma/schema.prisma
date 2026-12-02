@@ -1,0 +1,228 @@
+// Wanted: Dead or On Leave — database schema
+// All content is fictional and for entertainment purposes only.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum PosterStatus {
+  WANTED
+  MISSING
+  LOCATED
+  CAPTURED
+  CASE_CLOSED
+}
+
+enum ThreatLevel {
+  MILDLY_ANNOYING
+  SUSPICIOUS
+  EXTREMELY_SUSPICIOUS
+  DANGEROUSLY_CHARMING
+  PUBLIC_MENACE
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum InvestigationStatus {
+  OPEN
+  UNDER_INVESTIGATION
+  SOLVED
+  CLOSED
+}
+
+enum BountyReason {
+  POSTER_CREATED      // 10 pts
+  SIGHTING_VERIFIED   // 20 pts
+  CAPTURE_INFO        // 50 pts
+  INVESTIGATION_SOLVED // 100 pts
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  username     String    @unique @db.VarChar(32)
+  email        String    @unique @db.VarChar(254)
+  passwordHash String
+  displayName  String    @db.VarChar(80)
+  avatarUrl    String?
+  bio          String?   @db.VarChar(280)
+  role         Role      @default(MEMBER)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  postersCreated     WantedPoster[]      @relation("PosterCreator")
+  postersAbout       WantedPoster[]      @relation("PosterTarget")
+  sightingsReported  Sighting[]          @relation("SightingReporter")
+  sightingsReviewed  Sighting[]          @relation("SightingReviewer")
+  investigations     Investigation[]     @relation("InvestigationInvestigator")
+  investigationsMade Investigation[]     @relation("InvestigationCreator")
+  notes              InvestigationNote[]
+  bountyTransactions BountyTransaction[]
+  achievements       UserAchievement[]
+  activities         ActivityLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+model WantedPoster {
+  id               Int          @id @default(autoincrement())
+  targetName       String       @db.VarChar(80)
+  alias            String       @db.VarChar(80)
+  description      String       @db.Text
+  photoUrl         String?
+  lastSeenLocation String       @db.VarChar(160)
+  lastSeenAt       DateTime
+  reason           String       @db.VarChar(500)
+  bounty           Int
+  threatLevel      ThreatLevel  @default(SUSPICIOUS)
+  status           PosterStatus @default(WANTED)
+  capturedAt       DateTime?
+  // Optional link when the "target" is one of the app's users
+  targetUserId     Int?
+  targetUser       User?        @relation("PosterTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  createdById      Int
+  createdBy        User         @relation("PosterCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  sightings      Sighting[]
+  investigations Investigation[]
+
+  @@index([status])
+  @@index([createdById])
+  @@index([bounty])
+  @@index([createdAt])
+}
+
+model Sighting {
+  id           Int                @id @default(autoincrement())
+  posterId     Int
+  poster       WantedPoster       @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  reporterId   Int
+  reporter     User               @relation("SightingReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  location     String             @db.VarChar(160)
+  seenAt       DateTime
+  description  String             @db.Text
+  photoUrl     String?
+  status       VerificationStatus @default(PENDING)
+  reviewedById Int?
+  reviewedBy   User?              @relation("SightingReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?            @db.VarChar(280)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([posterId])
+  @@index([reporterId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Investigation {
+  id             Int                 @id @default(autoincrement())
+  title          String              @db.VarChar(120)
+  posterId       Int
+  poster         WantedPoster        @relation(fields: [posterId], references: [id], onDelete: Cascade)
+  investigatorId Int?
+  investigator   User?               @relation("InvestigationInvestigator", fields: [investigatorId], references: [id], onDelete: SetNull)
+  createdById    Int
+  createdBy      User                @relation("InvestigationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  description    String              @db.Text
+  evidence       String?             @db.Text
+  status         InvestigationStatus @default(OPEN)
+  solvedAt       DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  notes InvestigationNote[]
+
+  @@index([posterId])
+  @@index([investigatorId])
+  @@index([status])
+  @@index([updatedAt])
+}
+
+model InvestigationNote {
+  id              Int           @id @default(autoincrement())
+  investigationId Int
+  investigation   Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  authorId        Int
+  author          User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  content         String        @db.Text
+  isEvidence      Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([investigationId, createdAt])
+}
+
+// Ledger of fictional bounty points. The unique constraint guarantees that a
+// given achievement (reason + referenced record) can only be paid out once per user.
+model BountyTransaction {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  points      Int
+  reason      BountyReason
+  referenceId Int
+  description String       @db.VarChar(200)
+  createdAt   DateTime     @default(now())
+
+  @@unique([userId, reason, referenceId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Achievement {
+  id          Int               @id @default(autoincrement())
+  code        String            @unique @db.VarChar(40)
+  name        String            @db.VarChar(60)
+  description String            @db.VarChar(200)
+  icon        String            @db.VarChar(8)
+  createdAt   DateTime          @default(now())
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId Int
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  awardedAt     DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String   @db.VarChar(40)
+  entityType String   @db.VarChar(30)
+  entityId   Int?
+  message    String   @db.VarChar(300)
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
+}

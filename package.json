@@ -1,0 +1,21 @@
+{
+  "name": "wanted-dead-or-on-leave",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A humorous, fictional wanted-poster management system for a group of friends or colleagues.",
+  "scripts": {
+    "setup": "npm install && npm --prefix server install && npm --prefix client install",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix server run db:deploy",
+    "db:seed": "npm --prefix server run db:seed",
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "start": "cd server && NODE_ENV=production node dist/index.js",
+    "test": "npm --prefix server test",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

@@ -16,7 +16,7 @@ import {
 } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
-import { awardBounty } from '../services/bounty.js';
+import { awardBounty, revokeBounty } from '../services/bounty.js';
 
 export const investigationsRouter = Router();
 
@@ -162,6 +162,7 @@ investigationsRouter.patch('/:id', async (req, res) => {
 
   const statusChanged = data.status && data.status !== existing.status;
   const solving = statusChanged && data.status === 'SOLVED';
+  const unsolving = statusChanged && existing.status === 'SOLVED';
 
   const investigation = await prisma.$transaction(async (tx) => {
     // Whoever solves an unassigned case becomes its investigator.
@@ -173,6 +174,7 @@ investigationsRouter.patch('/:id', async (req, res) => {
         ...data,
         ...(investigatorId !== undefined ? { investigatorId } : {}),
         ...(solving ? { solvedAt: new Date() } : {}),
+        ...(unsolving ? { solvedAt: null } : {}),
       },
       include: listInclude,
     });
@@ -185,6 +187,15 @@ investigationsRouter.patch('/:id', async (req, res) => {
         ? `${me.displayName} moved case “${inv.title}” from ${LABEL[existing.status]} to ${LABEL[data.status!]}`
         : `${me.displayName} updated case file “${inv.title}”`,
     });
+    // Re-opening or closing a solved case revokes the solve bounty, so a case only ever
+    // pays whoever solved it most recently.
+    if (unsolving) {
+      await revokeBounty(tx, {
+        reason: 'INVESTIGATION_SOLVED',
+        referenceId: id,
+        why: `case “${inv.title}” is no longer solved`,
+      });
+    }
     if (solving && inv.investigatorId) {
       await awardBounty(tx, {
         userId: inv.investigatorId,

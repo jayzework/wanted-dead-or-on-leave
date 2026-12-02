@@ -88,6 +88,10 @@ model WantedPoster {
   photoUrl         String?
   lastSeenLocation String       @db.VarChar(160)
   lastSeenAt       DateTime
+  // Last-seen details as entered by the poster's creator. Verified sightings can
+  // move lastSeen* forward; these let that be rolled back if a sighting is un-verified.
+  reportedLastSeenLocation String?   @db.VarChar(160)
+  reportedLastSeenAt       DateTime?
   reason           String       @db.VarChar(500)
   bounty           Int
   threatLevel      ThreatLevel  @default(SUSPICIOUS)

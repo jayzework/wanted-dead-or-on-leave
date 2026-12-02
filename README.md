@@ -135,6 +135,7 @@ User ─┬─< WantedPoster (createdBy)  >─┬─< Sighting (poster, cascade)
 
 - **Users are never hard-deleted.** They are deactivated, which keeps history intact. Their authored records use `onDelete: Restrict`.
 - **Deleting a poster** cascades to its sightings, investigations and notes. Its creation points are revoked, so posters can't be farmed for points.
+- **Undoing an outcome undoes its points.** Moving a poster off CAPTURED revokes the capture bounties and clears `capturedAt`. Moving a case off SOLVED revokes the solve bounty and clears `solvedAt`, so a case only ever pays whoever solved it last. Un-verifying or rejecting a sighting revokes its points, and also the reporter's capture bounty if they have no other verified sighting of that poster. The poster's last-seen details fall back to the freshest remaining verified sighting or the creator's own details. If no verified sightings remain, a LOCATED poster goes back to MISSING.
 - **Points are not stored on the user.** Totals and leaderboard counts are aggregated from the `BountyTransaction` ledger, so they can't drift.
 - **Indexes** cover the filters used: status columns, foreign keys, `createdAt` / `updatedAt`, `bounty`, and `(actorId, createdAt)` on the activity log.
 

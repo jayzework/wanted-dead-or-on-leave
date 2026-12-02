@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 export class HttpError extends Error {
@@ -48,10 +49,22 @@ export function pageMeta(total: number, page: number, pageSize: number) {
 export const optionalString = (max: number) =>
   z.preprocess((v) => (v === '' || v === null ? undefined : v), z.string().trim().max(max).optional());
 
+/** Boolean that also accepts the multipart/query strings "true" / "false". */
+export const formBoolean = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean());
+
 export const publicUserSelect = {
   id: true,
   username: true,
   displayName: true,
   avatarUrl: true,
   role: true,
-} as const;
+} as const satisfies Prisma.UserSelect;
+
+/** Compact poster summary embedded in sightings, investigations and the dashboard. */
+export const posterBriefSelect = {
+  id: true,
+  alias: true,
+  targetName: true,
+  photoUrl: true,
+  status: true,
+} as const satisfies Prisma.WantedPosterSelect;

@@ -26,10 +26,13 @@ export type ActivityAction =
   | 'BOUNTY_REVOKED'
   | 'ACHIEVEMENT_UNLOCKED';
 
+export const ENTITY_TYPES = ['USER', 'POSTER', 'SIGHTING', 'INVESTIGATION', 'NOTE', 'BOUNTY', 'ACHIEVEMENT'] as const;
+export type EntityType = (typeof ENTITY_TYPES)[number];
+
 export interface ActivityInput {
   actorId: number | null;
   action: ActivityAction;
-  entityType: 'USER' | 'POSTER' | 'SIGHTING' | 'INVESTIGATION' | 'NOTE' | 'BOUNTY' | 'ACHIEVEMENT';
+  entityType: EntityType;
   entityId?: number | null;
   message: string;
   metadata?: Prisma.InputJsonValue;

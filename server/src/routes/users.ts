@@ -1,20 +1,21 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Role, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
   forbidden,
   getId,
   notFound,
+  formBoolean,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
+  publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
+import { currentUser, isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { statsForUsers } from '../services/stats.js';
@@ -49,29 +50,34 @@ const username = z
   .max(32)
   .regex(/^[a-z0-9_.-]+$/, 'Only letters, numbers, dot, dash and underscore');
 
+const email = z.string().trim().toLowerCase().email().max(254);
+const displayName = z.string().trim().min(1).max(80);
+const bio = optionalString(280);
+const role = z.nativeEnum(Role);
+
 const createSchema = z.object({
   username,
-  email: z.string().trim().toLowerCase().email().max(254),
-  displayName: z.string().trim().min(1).max(80),
+  email,
+  displayName,
   password,
-  role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
-  bio: optionalString(280),
+  role: role.default('MEMBER'),
+  bio,
 });
 
 const adminUpdateSchema = z.object({
   username: username.optional(),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  displayName: z.string().trim().min(1).max(80).optional(),
-  role: z.enum(['ADMIN', 'MEMBER']).optional(),
-  isActive: z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean()).optional(),
-  bio: optionalString(280),
+  email: email.optional(),
+  displayName: displayName.optional(),
+  role: role.optional(),
+  isActive: formBoolean.optional(),
+  bio,
   password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()),
 });
 
 const selfUpdateSchema = z.object({
-  displayName: z.string().trim().min(1).max(80).optional(),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  bio: optionalString(280),
+  displayName: displayName.optional(),
+  email: email.optional(),
+  bio,
 });
 
 const passwordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
@@ -80,10 +86,11 @@ const passwordSchema = z.object({ currentPassword: z.string().min(1), newPasswor
 
 usersRouter.patch('/me', imageUpload('avatar'), async (req, res) => {
   const data = parse(selfUpdateSchema, req.body);
-  const before = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+  const { id } = currentUser(req);
+  const before = await prisma.user.findUniqueOrThrow({ where: { id } });
   const avatarUrl = publicUrlFor(req.file);
   const user = await prisma.user.update({
-    where: { id: req.user!.id },
+    where: { id },
     data: { ...data, ...(avatarUrl ? { avatarUrl } : {}) },
     select: userSelect,
   });
@@ -93,7 +100,7 @@ usersRouter.patch('/me', imageUpload('avatar'), async (req, res) => {
 
 usersRouter.post('/me/password', async (req, res) => {
   const { currentPassword, newPassword } = parse(passwordSchema, req.body);
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: currentUser(req).id } });
   if (!(await bcrypt.compare(currentPassword, me.passwordHash))) throw badRequest('Current password is incorrect');
   await prisma.user.update({
     where: { id: me.id },
@@ -107,7 +114,7 @@ usersRouter.post('/me/password', async (req, res) => {
 usersRouter.get('/directory', async (_req, res) => {
   const users = await prisma.user.findMany({
     where: { isActive: true },
-    select: { id: true, username: true, displayName: true, avatarUrl: true, role: true },
+    select: publicUserSelect,
     orderBy: { displayName: 'asc' },
   });
   res.json({ users });
@@ -117,7 +124,7 @@ usersRouter.get('/directory', async (_req, res) => {
 
 usersRouter.get('/:id', async (req, res) => {
   const id = getId(req);
-  if (id !== req.user!.id && !isAdmin(req)) throw forbidden('You can only view your own profile');
+  if (id !== currentUser(req).id && !isAdmin(req)) throw forbidden('You can only view your own profile');
   const user = await prisma.user.findUnique({ where: { id }, select: userSelect });
   if (!user) throw notFound('User');
 
@@ -137,14 +144,16 @@ usersRouter.get('/:id', async (req, res) => {
 
 usersRouter.get('/:id/activity', async (req, res) => {
   const id = getId(req);
-  if (id !== req.user!.id && !isAdmin(req)) throw forbidden('You can only view your own activity');
+  if (id !== currentUser(req).id && !isAdmin(req)) throw forbidden('You can only view your own activity');
   const { page, pageSize } = parse(paginationSchema, req.query);
   const where = { actorId: id };
-  const [items, total] = await Promise.all([
-    prisma.activityLog.findMany({ where, orderBy: { createdAt: 'desc' }, ...paginate(page, pageSize) }),
-    prisma.activityLog.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, page, pageSize) });
+  res.json(
+    await paged(
+      { page, pageSize },
+      (window) => prisma.activityLog.findMany({ where, orderBy: { createdAt: 'desc' }, ...window }),
+      () => prisma.activityLog.count({ where }),
+    ),
+  );
 });
 
 // ---------- Admin user management ----------
@@ -153,35 +162,29 @@ usersRouter.get('/', requireRole('ADMIN'), async (req, res) => {
   const q = parse(
     paginationSchema.extend({
       search: z.string().trim().max(80).optional(),
-      role: z.enum(['ADMIN', 'MEMBER']).optional(),
+      role: role.optional(),
       active: z.enum(['true', 'false']).optional(),
     }),
     req.query,
   );
-  const where: Prisma.UserWhereInput = {
-    ...(q.role ? { role: q.role } : {}),
-    ...(q.active ? { isActive: q.active === 'true' } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { username: { contains: q.search, mode: 'insensitive' } },
-            { displayName: { contains: q.search, mode: 'insensitive' } },
-            { email: { contains: q.search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total] = await Promise.all([
-    prisma.user.findMany({ where, select: userSelect, orderBy: { createdAt: 'asc' }, ...paginate(q.page, q.pageSize) }),
-    prisma.user.count({ where }),
-  ]);
+  const where: Prisma.UserWhereInput = compact({
+    role: q.role,
+    isActive: q.active === undefined ? undefined : q.active === 'true',
+    ...containsAny<Prisma.UserWhereInput>(q.search, ['username', 'displayName', 'email']),
+  });
+  const { items, ...meta } = await paged(
+    q,
+    (window) => prisma.user.findMany({ where, select: userSelect, orderBy: { createdAt: 'asc' }, ...window }),
+    () => prisma.user.count({ where }),
+  );
   const stats = await statsForUsers(prisma, items.map((u) => u.id));
   const byId = new Map(stats.map((s) => [s.userId, s]));
-  res.json({ items: items.map((u) => ({ ...u, points: byId.get(u.id)?.points ?? 0 })), ...pageMeta(total, q.page, q.pageSize) });
+  res.json({ items: items.map((u) => ({ ...u, points: byId.get(u.id)?.points ?? 0 })), ...meta });
 });
 
 usersRouter.post('/', requireRole('ADMIN'), async (req, res) => {
   const data = parse(createSchema, req.body);
+  const me = currentUser(req);
   const user = await prisma.$transaction(async (tx) => {
     const u = await tx.user.create({
       data: {
@@ -195,11 +198,11 @@ usersRouter.post('/', requireRole('ADMIN'), async (req, res) => {
       select: userSelect,
     });
     await logActivity(tx, {
-      actorId: req.user!.id,
+      actorId: me.id,
       action: 'USER_CREATED',
       entityType: 'USER',
       entityId: u.id,
-      message: `${req.user!.displayName} deputized a new recruit: ${u.displayName}`,
+      message: `${me.displayName} deputized a new recruit: ${u.displayName}`,
     });
     return u;
   });
@@ -209,11 +212,12 @@ usersRouter.post('/', requireRole('ADMIN'), async (req, res) => {
 usersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   const id = getId(req);
   const data = parse(adminUpdateSchema, req.body);
+  const me = currentUser(req);
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) throw notFound('User');
 
   // Guard rails: an admin can't lock themselves out, and the last active admin can't be removed.
-  if (id === req.user!.id && (data.isActive === false || data.role === 'MEMBER')) {
+  if (id === me.id && (data.isActive === false || data.role === 'MEMBER')) {
     throw badRequest('You cannot deactivate or demote your own account');
   }
   if (target.role === 'ADMIN' && (data.isActive === false || data.role === 'MEMBER')) {
@@ -236,11 +240,11 @@ usersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
           : 'USER_UPDATED';
     const verb = { USER_DEACTIVATED: 'deactivated', USER_REACTIVATED: 'reactivated', USER_UPDATED: 'updated' }[action];
     await logActivity(tx, {
-      actorId: req.user!.id,
+      actorId: me.id,
       action,
       entityType: 'USER',
       entityId: id,
-      message: `${req.user!.displayName} ${verb} the account of ${u.displayName}${data.role && data.role !== target.role ? ` (role → ${data.role})` : ''}`,
+      message: `${me.displayName} ${verb} the account of ${u.displayName}${data.role && data.role !== target.role ? ` (role → ${data.role})` : ''}`,
     });
     return u;
   });

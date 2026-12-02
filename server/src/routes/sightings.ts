@@ -1,21 +1,22 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { VerificationStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
+  posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin, requireRole } from '../middleware/auth.js';
-import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
+import { currentUser, isAdmin, requireRole } from '../middleware/auth.js';
+import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, revokeBounty } from '../services/bounty.js';
 
@@ -24,7 +25,7 @@ export const sightingsRouter = Router();
 const notInFuture = (d: Date) => d.getTime() <= Date.now() + 5 * 60 * 1000;
 
 const createSchema = z.object({
-  posterId: z.coerce.number().int().positive(),
+  posterId: idParam,
   location: z.string().trim().min(1, 'Location is required').max(160),
   seenAt: z.coerce
     .date({ errorMap: () => ({ message: 'A valid date and time is required' }) })
@@ -37,12 +38,12 @@ const updateSchema = createSchema.omit({ posterId: true }).partial().extend({
 });
 
 const reviewSchema = z.object({
-  status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
+  status: z.nativeEnum(VerificationStatus),
   note: optionalString(280),
 });
 
 const include = {
-  poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
+  poster: { select: posterBriefSelect },
   reporter: { select: publicUserSelect },
   reviewedBy: { select: publicUserSelect },
 } satisfies Prisma.SightingInclude;
@@ -50,34 +51,29 @@ const include = {
 sightingsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
-      status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).optional(),
-      posterId: z.coerce.number().int().positive().optional(),
-      reporterId: z.coerce.number().int().positive().optional(),
+      status: z.nativeEnum(VerificationStatus).optional(),
+      posterId: idParam.optional(),
+      reporterId: idParam.optional(),
       search: optionalString(80),
     }),
     req.query,
   );
-  const where: Prisma.SightingWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.posterId ? { posterId: q.posterId } : {}),
-    ...(q.reporterId ? { reporterId: q.reporterId } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { location: { contains: q.search, mode: 'insensitive' } },
-            { description: { contains: q.search, mode: 'insensitive' } },
-            { poster: { alias: { contains: q.search, mode: 'insensitive' } } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total, counts] = await Promise.all([
-    prisma.sighting.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...paginate(q.page, q.pageSize) }),
-    prisma.sighting.count({ where }),
+  const where: Prisma.SightingWhereInput = compact({
+    status: q.status,
+    posterId: q.posterId,
+    reporterId: q.reporterId,
+    ...containsAny<Prisma.SightingWhereInput>(q.search, ['location', 'description', 'poster.alias']),
+  });
+  const [{ items, ...meta }, counts] = await Promise.all([
+    paged(
+      q,
+      (window) => prisma.sighting.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...window }),
+      () => prisma.sighting.count({ where }),
+    ),
     prisma.sighting.groupBy({ by: ['status'], _count: { _all: true } }),
   ]);
   const statusCounts = Object.fromEntries(counts.map((c) => [c.status, c._count._all]));
-  res.json({ items, statusCounts, ...pageMeta(total, q.page, q.pageSize) });
+  res.json({ items, statusCounts, ...meta });
 });
 
 sightingsRouter.get('/:id', async (req, res) => {
@@ -88,7 +84,7 @@ sightingsRouter.get('/:id', async (req, res) => {
 
 sightingsRouter.post('/', imageUpload('photo'), async (req, res) => {
   const data = parse(createSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const poster = await prisma.wantedPoster.findUnique({ where: { id: data.posterId } });
   if (!poster) throw notFound('Wanted poster');
   if (poster.status === 'CASE_CLOSED') throw badRequest('That case is closed — no new sightings accepted');
@@ -113,18 +109,18 @@ sightingsRouter.post('/', imageUpload('photo'), async (req, res) => {
 sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const id = getId(req);
   const { removePhoto, ...data } = parse(updateSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id } });
   if (!existing) throw notFound('Sighting');
   if (!isAdmin(req)) {
     if (existing.reporterId !== me.id) throw forbidden('You can only edit your own sightings');
     if (existing.status !== 'PENDING') throw forbidden('Sightings can only be edited while pending review');
   }
-  const newPhoto = publicUrlFor(req.file);
+  const photo = photoPatch(req.file, removePhoto);
   const sighting = await prisma.$transaction(async (tx) => {
     const s = await tx.sighting.update({
       where: { id },
-      data: { ...data, ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}) },
+      data: { ...data, ...photo },
       include,
     });
     await logActivity(tx, {
@@ -136,7 +132,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     });
     return s;
   });
-  if (newPhoto || removePhoto === 'true') await removeUpload(existing.photoUrl);
+  if (photo.photoUrl !== undefined) await removeUpload(existing.photoUrl);
   res.json({ sighting });
 });
 
@@ -144,7 +140,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
 sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
   const id = getId(req);
   const { status, note } = parse(reviewSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id }, include: { poster: true } });
   if (!existing) throw notFound('Sighting');
   if (existing.reporterId === me.id && status === 'VERIFIED') {
@@ -210,7 +206,7 @@ sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
 
 sightingsRouter.delete('/:id', async (req, res) => {
   const id = getId(req);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.sighting.findUnique({ where: { id }, include: { poster: true } });
   if (!existing) throw notFound('Sighting');
   if (!isAdmin(req)) {

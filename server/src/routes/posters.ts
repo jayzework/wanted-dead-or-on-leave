@@ -1,28 +1,28 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { PosterStatus, ThreatLevel, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
   publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin } from '../middleware/auth.js';
-import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
+import { currentUser, isAdmin } from '../middleware/auth.js';
+import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bounty.js';
 
 export const postersRouter = Router();
 
-const STATUSES = ['WANTED', 'MISSING', 'LOCATED', 'CAPTURED', 'CASE_CLOSED'] as const;
-const THREATS = ['MILDLY_ANNOYING', 'SUSPICIOUS', 'EXTREMELY_SUSPICIOUS', 'DANGEROUSLY_CHARMING', 'PUBLIC_MENACE'] as const;
-const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
+const statusSchema = z.nativeEnum(PosterStatus);
+const threatSchema = z.nativeEnum(ThreatLevel);
+const STATUS_LABEL: Record<PosterStatus, string> = {
   WANTED: 'Wanted',
   MISSING: 'Missing',
   LOCATED: 'Located',
@@ -32,7 +32,7 @@ const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
 
 const optionalId = z.preprocess(
   (v) => (v === '' || v === 'null' || v === null ? null : v),
-  z.coerce.number().int().positive().nullable().optional(),
+  idParam.nullable().optional(),
 );
 
 const posterSchema = z.object({
@@ -43,8 +43,8 @@ const posterSchema = z.object({
   lastSeenAt: z.coerce.date({ errorMap: () => ({ message: 'A valid date and time is required' }) }),
   reason: z.string().trim().min(1, 'Reason is required').max(500),
   bounty: z.coerce.number().int().min(1, 'Bounty must be at least 1').max(1_000_000),
-  threatLevel: z.enum(THREATS),
-  status: z.enum(STATUSES).default('WANTED'),
+  threatLevel: threatSchema,
+  status: statusSchema.default('WANTED'),
   targetUserId: optionalId,
 });
 
@@ -54,9 +54,9 @@ const updateSchema = posterSchema.partial().extend({
 
 const listSchema = paginationSchema.extend({
   search: optionalString(80),
-  status: z.enum(STATUSES).optional(),
-  threatLevel: z.enum(THREATS).optional(),
-  createdBy: z.coerce.number().int().positive().optional(),
+  status: statusSchema.optional(),
+  threatLevel: threatSchema.optional(),
+  createdBy: idParam.optional(),
   sort: z.enum(['newest', 'oldest', 'bounty', 'lastSeen']).default('newest'),
 });
 
@@ -67,32 +67,25 @@ const listInclude = {
 
 postersRouter.get('/', async (req, res) => {
   const q = parse(listSchema, req.query);
-  const where: Prisma.WantedPosterWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.threatLevel ? { threatLevel: q.threatLevel } : {}),
-    ...(q.createdBy ? { createdById: q.createdBy } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { targetName: { contains: q.search, mode: 'insensitive' } },
-            { alias: { contains: q.search, mode: 'insensitive' } },
-            { reason: { contains: q.search, mode: 'insensitive' } },
-            { lastSeenLocation: { contains: q.search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
-  };
+  const where: Prisma.WantedPosterWhereInput = compact({
+    status: q.status,
+    threatLevel: q.threatLevel,
+    createdById: q.createdBy,
+    ...containsAny<Prisma.WantedPosterWhereInput>(q.search, ['targetName', 'alias', 'reason', 'lastSeenLocation']),
+  });
   const orderBy: Prisma.WantedPosterOrderByWithRelationInput[] = {
     newest: [{ createdAt: 'desc' as const }],
     oldest: [{ createdAt: 'asc' as const }],
     bounty: [{ bounty: 'desc' as const }, { createdAt: 'desc' as const }],
     lastSeen: [{ lastSeenAt: 'desc' as const }],
   }[q.sort];
-  const [items, total] = await Promise.all([
-    prisma.wantedPoster.findMany({ where, include: listInclude, orderBy, ...paginate(q.page, q.pageSize) }),
-    prisma.wantedPoster.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, q.page, q.pageSize) });
+  res.json(
+    await paged(
+      q,
+      (window) => prisma.wantedPoster.findMany({ where, include: listInclude, orderBy, ...window }),
+      () => prisma.wantedPoster.count({ where }),
+    ),
+  );
 });
 
 /** Lightweight list for dropdowns. */
@@ -128,7 +121,7 @@ postersRouter.get('/:id', async (req, res) => {
 
 postersRouter.post('/', imageUpload('photo'), async (req, res) => {
   const data = parse(posterSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const poster = await prisma.$transaction(async (tx) => {
     const p = await tx.wantedPoster.create({
       data: {
@@ -161,14 +154,14 @@ postersRouter.post('/', imageUpload('photo'), async (req, res) => {
 postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const id = getId(req);
   const { removePhoto, ...data } = parse(updateSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
   if (existing.createdById !== me.id && !isAdmin(req)) {
     throw forbidden('Only the poster’s creator or an administrator can edit it');
   }
 
-  const newPhoto = publicUrlFor(req.file);
+  const photo = photoPatch(req.file, removePhoto);
   const statusChanged = data.status && data.status !== existing.status;
 
   const poster = await prisma.$transaction(async (tx) => {
@@ -176,7 +169,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
       where: { id },
       data: {
         ...data,
-        ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}),
+        ...photo,
         ...(statusChanged && data.status === 'CAPTURED' ? { capturedAt: new Date() } : {}),
       },
       include: listInclude,
@@ -205,13 +198,13 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     return p;
   });
 
-  if (newPhoto || removePhoto === 'true') await removeUpload(existing.photoUrl);
+  if (photo.photoUrl !== undefined) await removeUpload(existing.photoUrl);
   res.json({ poster });
 });
 
 postersRouter.delete('/:id', async (req, res) => {
   const id = getId(req);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
   if (existing.createdById !== me.id && !isAdmin(req)) {

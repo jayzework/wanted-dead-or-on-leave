@@ -1,26 +1,27 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { InvestigationStatus, Prisma } from '@prisma/client';
+import { InvestigationStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
   forbidden,
   getId,
+  idParam,
   notFound,
   optionalString,
-  pageMeta,
-  paginate,
   paginationSchema,
   parse,
+  posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin } from '../middleware/auth.js';
+import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
+import { currentUser, isAdmin } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty } from '../services/bounty.js';
 
 export const investigationsRouter = Router();
 
-const STATUSES = ['OPEN', 'UNDER_INVESTIGATION', 'SOLVED', 'CLOSED'] as const;
+const statusSchema = z.nativeEnum(InvestigationStatus);
 const LABEL: Record<InvestigationStatus, string> = {
   OPEN: 'Open',
   UNDER_INVESTIGATION: 'Under Investigation',
@@ -30,7 +31,7 @@ const LABEL: Record<InvestigationStatus, string> = {
 
 const nullableId = z.preprocess(
   (v) => (v === '' || v === null ? null : v),
-  z.coerce.number().int().positive().nullable(),
+  idParam.nullable(),
 );
 
 const createSchema = z.object({
@@ -39,7 +40,7 @@ const createSchema = z.object({
   investigatorId: nullableId.optional(),
   description: z.string().trim().min(1, 'Description is required').max(4000),
   evidence: optionalString(8000),
-  status: z.enum(STATUSES).default('OPEN'),
+  status: statusSchema.default('OPEN'),
 });
 const updateSchema = createSchema.partial();
 
@@ -49,52 +50,41 @@ const noteSchema = z.object({
 });
 
 const listInclude = {
-  poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
+  poster: { select: posterBriefSelect },
   investigator: { select: publicUserSelect },
   createdBy: { select: publicUserSelect },
   _count: { select: { notes: true } },
 } satisfies Prisma.InvestigationInclude;
 
 /** Admin, the case creator, or the assigned investigator may manage a case. */
-function canManage(req: Express.Request, inv: { createdById: number; investigatorId: number | null }) {
-  const me = req.user!;
+function canManage(req: Request, inv: { createdById: number; investigatorId: number | null }) {
+  const me = currentUser(req);
   return me.role === 'ADMIN' || inv.createdById === me.id || inv.investigatorId === me.id;
 }
 
 investigationsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
-      status: z.enum(STATUSES).optional(),
-      posterId: z.coerce.number().int().positive().optional(),
-      investigatorId: z.coerce.number().int().positive().optional(),
+      status: statusSchema.optional(),
+      posterId: idParam.optional(),
+      investigatorId: idParam.optional(),
       search: optionalString(80),
     }),
     req.query,
   );
-  const where: Prisma.InvestigationWhereInput = {
-    ...(q.status ? { status: q.status } : {}),
-    ...(q.posterId ? { posterId: q.posterId } : {}),
-    ...(q.investigatorId ? { investigatorId: q.investigatorId } : {}),
-    ...(q.search
-      ? {
-          OR: [
-            { title: { contains: q.search, mode: 'insensitive' } },
-            { description: { contains: q.search, mode: 'insensitive' } },
-            { poster: { alias: { contains: q.search, mode: 'insensitive' } } },
-          ],
-        }
-      : {}),
-  };
-  const [items, total] = await Promise.all([
-    prisma.investigation.findMany({
-      where,
-      include: listInclude,
-      orderBy: { updatedAt: 'desc' },
-      ...paginate(q.page, q.pageSize),
-    }),
-    prisma.investigation.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, q.page, q.pageSize) });
+  const where: Prisma.InvestigationWhereInput = compact({
+    status: q.status,
+    posterId: q.posterId,
+    investigatorId: q.investigatorId,
+    ...containsAny<Prisma.InvestigationWhereInput>(q.search, ['title', 'description', 'poster.alias']),
+  });
+  res.json(
+    await paged(
+      q,
+      (window) => prisma.investigation.findMany({ where, include: listInclude, orderBy: { updatedAt: 'desc' }, ...window }),
+      () => prisma.investigation.count({ where }),
+    ),
+  );
 });
 
 investigationsRouter.get('/:id', async (req, res) => {
@@ -117,7 +107,7 @@ async function assertInvestigator(id: number | null | undefined) {
 
 investigationsRouter.post('/', async (req, res) => {
   const data = parse(createSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const poster = await prisma.wantedPoster.findUnique({ where: { id: data.posterId } });
   if (!poster) throw badRequest('That wanted individual does not exist');
   await assertInvestigator(data.investigatorId);
@@ -143,7 +133,7 @@ investigationsRouter.post('/', async (req, res) => {
 investigationsRouter.patch('/:id', async (req, res) => {
   const id = getId(req);
   const data = parse(updateSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.investigation.findUnique({ where: { id } });
   if (!existing) throw notFound('Investigation');
   if (!canManage(req, existing)) {
@@ -200,7 +190,7 @@ investigationsRouter.patch('/:id', async (req, res) => {
 
 investigationsRouter.delete('/:id', async (req, res) => {
   const id = getId(req);
-  const me = req.user!;
+  const me = currentUser(req);
   const existing = await prisma.investigation.findUnique({ where: { id } });
   if (!existing) throw notFound('Investigation');
   if (!(isAdmin(req) || existing.createdById === me.id)) {
@@ -224,7 +214,7 @@ investigationsRouter.delete('/:id', async (req, res) => {
 investigationsRouter.post('/:id/notes', async (req, res) => {
   const id = getId(req);
   const data = parse(noteSchema, req.body);
-  const me = req.user!;
+  const me = currentUser(req);
   const inv = await prisma.investigation.findUnique({ where: { id } });
   if (!inv) throw notFound('Investigation');
   if (inv.status === 'CLOSED') throw badRequest('This case is closed; no further notes can be added');
@@ -252,7 +242,7 @@ investigationsRouter.delete('/:id/notes/:noteId', async (req, res) => {
   const noteId = getId(req, 'noteId');
   const note = await prisma.investigationNote.findFirst({ where: { id: noteId, investigationId: id } });
   if (!note) throw notFound('Note');
-  if (note.authorId !== req.user!.id && !isAdmin(req)) throw forbidden('You can only delete your own notes');
+  if (note.authorId !== currentUser(req).id && !isAdmin(req)) throw forbidden('You can only delete your own notes');
   await prisma.investigationNote.delete({ where: { id: noteId } });
   res.status(204).end();
 });

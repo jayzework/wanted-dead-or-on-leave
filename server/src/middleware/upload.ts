@@ -77,6 +77,19 @@ export function imageUpload(field: string) {
 
 export const publicUrlFor = (file?: Express.Multer.File) => (file ? `/uploads/${file.filename}` : undefined);
 
+/**
+ * Photo change for an update: a new upload wins, otherwise `removePhoto=true` clears it.
+ * Returns `{}` when the photo is untouched; when `photoUrl` is present the old file should be removed.
+ */
+export function photoPatch(
+  file: Express.Multer.File | undefined,
+  removePhoto?: 'true' | 'false',
+): { photoUrl?: string | null } {
+  const newPhoto = publicUrlFor(file);
+  if (newPhoto) return { photoUrl: newPhoto };
+  return removePhoto === 'true' ? { photoUrl: null } : {};
+}
+
 /** Remove a previously uploaded file (only ever inside UPLOAD_DIR). */
 export async function removeUpload(url?: string | null) {
   if (!url || !url.startsWith('/uploads/')) return;

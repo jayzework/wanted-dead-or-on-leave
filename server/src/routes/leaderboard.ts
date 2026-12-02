@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { forbidden, pageMeta, paginate, paginationSchema, parse } from '../lib/http.js';
-import { isAdmin } from '../middleware/auth.js';
+import { forbidden, idParam, paginationSchema, parse, publicUserSelect } from '../lib/http.js';
+import { paged } from '../lib/prismaHelpers.js';
+import { currentUser, isAdmin } from '../middleware/auth.js';
 import { assignTitles, monthRange, statsForUsers } from '../services/stats.js';
 import { POINTS } from '../services/bounty.js';
 
@@ -19,11 +20,7 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
   const users = await prisma.user.findMany({
     where: { isActive: true },
     select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      role: true,
+      ...publicUserSelect,
       achievements: { select: { achievement: { select: { code: true, name: true, icon: true } } } },
     },
   });
@@ -46,28 +43,31 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
     const rank = s.points === lastPoints ? lastRank : i + 1;
     lastPoints = s.points;
     lastRank = rank;
-    const u = byId.get(s.userId)!;
+    const { achievements, ...user } = byId.get(s.userId)!;
     return {
       rank,
       ...s,
       title: titles.get(s.userId)!,
-      user: { id: u.id, username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, role: u.role },
-      achievements: u.achievements.map((a) => a.achievement),
+      user,
+      achievements: achievements.map((a) => a.achievement),
     };
   });
   res.json({ period: q.period, month: range?.label ?? null, rows, rules: POINTS });
 });
 
 leaderboardRouter.get('/bounty/transactions', async (req, res) => {
-  const q = parse(paginationSchema.extend({ userId: z.coerce.number().int().positive().optional() }), req.query);
-  const userId = q.userId ?? req.user!.id;
-  if (userId !== req.user!.id && !isAdmin(req)) throw forbidden('You can only view your own bounty history');
+  const q = parse(paginationSchema.extend({ userId: idParam.optional() }), req.query);
+  const me = currentUser(req);
+  const userId = q.userId ?? me.id;
+  if (userId !== me.id && !isAdmin(req)) throw forbidden('You can only view your own bounty history');
   const where = { userId };
-  const [items, total] = await Promise.all([
-    prisma.bountyTransaction.findMany({ where, orderBy: { createdAt: 'desc' }, ...paginate(q.page, q.pageSize) }),
-    prisma.bountyTransaction.count({ where }),
-  ]);
-  res.json({ items, ...pageMeta(total, q.page, q.pageSize) });
+  res.json(
+    await paged(
+      q,
+      (window) => prisma.bountyTransaction.findMany({ where, orderBy: { createdAt: 'desc' }, ...window }),
+      () => prisma.bountyTransaction.count({ where }),
+    ),
+  );
 });
 
 leaderboardRouter.get('/achievements', async (_req, res) => {

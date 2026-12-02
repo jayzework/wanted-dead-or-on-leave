@@ -35,13 +35,14 @@ const nullableId = z.preprocess(
 
 const createSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(120),
-  posterId: z.coerce.number().int().positive({ message: 'Choose a wanted individual' }),
+  posterId: z.coerce.number().int().positive({ error: 'Choose a wanted individual' }),
   investigatorId: nullableId.optional(),
   description: z.string().trim().min(1, 'Description is required').max(4000),
   evidence: optionalString(8000),
   status: z.enum(STATUSES).default('OPEN'),
 });
-const updateSchema = createSchema.partial();
+// zod 4 applies .default() even inside .partial(), so drop the default for updates.
+const updateSchema = createSchema.partial().extend({ status: z.enum(STATUSES).optional() });
 
 const noteSchema = z.object({
   content: z.string().trim().min(1, 'Note cannot be empty').max(4000),

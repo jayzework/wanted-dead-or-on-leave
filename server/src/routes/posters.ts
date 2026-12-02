@@ -40,7 +40,7 @@ const posterSchema = z.object({
   alias: z.string().trim().min(1, 'Alias is required').max(80),
   description: z.string().trim().min(1, 'Description is required').max(4000),
   lastSeenLocation: z.string().trim().min(1, 'Last seen location is required').max(160),
-  lastSeenAt: z.coerce.date({ errorMap: () => ({ message: 'A valid date and time is required' }) }),
+  lastSeenAt: z.coerce.date({ error: 'A valid date and time is required' }),
   reason: z.string().trim().min(1, 'Reason is required').max(500),
   bounty: z.coerce.number().int().min(1, 'Bounty must be at least 1').max(1_000_000),
   threatLevel: z.enum(THREATS),
@@ -48,7 +48,9 @@ const posterSchema = z.object({
   targetUserId: optionalId,
 });
 
+// zod 4 applies .default() even inside .partial(), so drop the default for updates.
 const updateSchema = posterSchema.partial().extend({
+  status: z.enum(STATUSES).optional(),
   removePhoto: z.enum(['true', 'false']).optional(),
 });
 

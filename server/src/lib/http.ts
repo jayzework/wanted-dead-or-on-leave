@@ -16,10 +16,10 @@ export const forbidden = (msg = 'You do not have permission to do that') => new 
 export const badRequest = (msg: string, details?: unknown) => new HttpError(400, msg, details);
 
 /** Parse and validate with zod, throwing a 400 with field errors on failure. */
-export function parse<T extends z.ZodTypeAny>(schema: T, data: unknown): z.infer<T> {
+export function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const result = schema.safeParse(data);
   if (!result.success) {
-    throw badRequest('Validation failed', result.error.flatten().fieldErrors);
+    throw badRequest('Validation failed', z.flattenError(result.error).fieldErrors);
   }
   return result.data;
 }

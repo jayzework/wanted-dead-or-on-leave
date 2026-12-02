@@ -8,11 +8,13 @@ import {
   forbidden,
   getId,
   notFound,
+  formBoolean,
   optionalString,
   pageMeta,
   paginate,
   paginationSchema,
   parse,
+  publicUserSelect,
 } from '../lib/http.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
@@ -49,29 +51,34 @@ const username = z
   .max(32)
   .regex(/^[a-z0-9_.-]+$/, 'Only letters, numbers, dot, dash and underscore');
 
+const email = z.string().trim().toLowerCase().email().max(254);
+const displayName = z.string().trim().min(1).max(80);
+const bio = optionalString(280);
+const role = z.nativeEnum(Role);
+
 const createSchema = z.object({
   username,
-  email: z.string().trim().toLowerCase().email().max(254),
-  displayName: z.string().trim().min(1).max(80),
+  email,
+  displayName,
   password,
-  role: z.nativeEnum(Role).default('MEMBER'),
-  bio: optionalString(280),
+  role: role.default('MEMBER'),
+  bio,
 });
 
 const adminUpdateSchema = z.object({
   username: username.optional(),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  displayName: z.string().trim().min(1).max(80).optional(),
-  role: z.nativeEnum(Role).optional(),
-  isActive: z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean()).optional(),
-  bio: optionalString(280),
+  email: email.optional(),
+  displayName: displayName.optional(),
+  role: role.optional(),
+  isActive: formBoolean.optional(),
+  bio,
   password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()),
 });
 
 const selfUpdateSchema = z.object({
-  displayName: z.string().trim().min(1).max(80).optional(),
-  email: z.string().trim().toLowerCase().email().max(254).optional(),
-  bio: optionalString(280),
+  displayName: displayName.optional(),
+  email: email.optional(),
+  bio,
 });
 
 const passwordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
@@ -107,7 +114,7 @@ usersRouter.post('/me/password', async (req, res) => {
 usersRouter.get('/directory', async (_req, res) => {
   const users = await prisma.user.findMany({
     where: { isActive: true },
-    select: { id: true, username: true, displayName: true, avatarUrl: true, role: true },
+    select: publicUserSelect,
     orderBy: { displayName: 'asc' },
   });
   res.json({ users });
@@ -153,7 +160,7 @@ usersRouter.get('/', requireRole('ADMIN'), async (req, res) => {
   const q = parse(
     paginationSchema.extend({
       search: z.string().trim().max(80).optional(),
-      role: z.nativeEnum(Role).optional(),
+      role: role.optional(),
       active: z.enum(['true', 'false']).optional(),
     }),
     req.query,

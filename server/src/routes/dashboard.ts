@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { InvestigationStatus, PosterStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { publicUserSelect } from '../lib/http.js';
+import { posterBriefSelect, publicUserSelect } from '../lib/http.js';
 
 export const dashboardRouter = Router();
 
@@ -44,7 +44,7 @@ dashboardRouter.get('/', async (_req, res) => {
       orderBy: { createdAt: 'desc' },
       take: 6,
       include: {
-        poster: { select: { id: true, alias: true, targetName: true, photoUrl: true } },
+        poster: { select: { ...posterBriefSelect, status: false } },
         reporter: { select: publicUserSelect },
       },
     }),

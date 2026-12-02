@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { forbidden, pageMeta, paginate, paginationSchema, parse } from '../lib/http.js';
+import { forbidden, pageMeta, paginate, paginationSchema, parse, publicUserSelect } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
 import { assignTitles, monthRange, statsForUsers } from '../services/stats.js';
 import { POINTS } from '../services/bounty.js';
@@ -19,11 +19,7 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
   const users = await prisma.user.findMany({
     where: { isActive: true },
     select: {
-      id: true,
-      username: true,
-      displayName: true,
-      avatarUrl: true,
-      role: true,
+      ...publicUserSelect,
       achievements: { select: { achievement: { select: { code: true, name: true, icon: true } } } },
     },
   });
@@ -46,13 +42,13 @@ leaderboardRouter.get('/leaderboard', async (req, res) => {
     const rank = s.points === lastPoints ? lastRank : i + 1;
     lastPoints = s.points;
     lastRank = rank;
-    const u = byId.get(s.userId)!;
+    const { achievements, ...user } = byId.get(s.userId)!;
     return {
       rank,
       ...s,
       title: titles.get(s.userId)!,
-      user: { id: u.id, username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, role: u.role },
-      achievements: u.achievements.map((a) => a.achievement),
+      user,
+      achievements: achievements.map((a) => a.achievement),
     };
   });
   res.json({ period: q.period, month: range?.label ?? null, rows, rules: POINTS });

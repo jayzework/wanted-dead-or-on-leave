@@ -12,6 +12,7 @@ import {
   paginate,
   paginationSchema,
   parse,
+  posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
@@ -42,7 +43,7 @@ const reviewSchema = z.object({
 });
 
 const include = {
-  poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
+  poster: { select: posterBriefSelect },
   reporter: { select: publicUserSelect },
   reviewedBy: { select: publicUserSelect },
 } satisfies Prisma.SightingInclude;

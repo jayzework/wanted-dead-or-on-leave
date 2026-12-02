@@ -12,6 +12,7 @@ import {
   paginate,
   paginationSchema,
   parse,
+  posterBriefSelect,
   publicUserSelect,
 } from '../lib/http.js';
 import { isAdmin } from '../middleware/auth.js';
@@ -49,7 +50,7 @@ const noteSchema = z.object({
 });
 
 const listInclude = {
-  poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
+  poster: { select: posterBriefSelect },
   investigator: { select: publicUserSelect },
   createdBy: { select: publicUserSelect },
   _count: { select: { notes: true } },

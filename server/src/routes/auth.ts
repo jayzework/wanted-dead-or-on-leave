@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { HttpError, parse } from '../lib/http.js';
+import { HttpError, parse, publicUserSelect } from '../lib/http.js';
 import { clearSessionCookie, requireAuth, setSessionCookie, signSession } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
 
@@ -37,8 +37,12 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
   if (!user || !ok) throw new HttpError(401, 'Invalid username/email or password');
   if (!user.isActive) throw new HttpError(403, 'This account has been deactivated. Contact the sheriff.');
 
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  const sessionUser = await prisma.$transaction(async (tx) => {
+    const u = await tx.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+      select: { ...publicUserSelect, email: true },
+    });
     await logActivity(tx, {
       actorId: user.id,
       action: 'USER_LOGGED_IN',
@@ -46,19 +50,11 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
       entityId: user.id,
       message: `${user.displayName} rode into town (logged in)`,
     });
+    return u;
   });
 
   setSessionCookie(res, signSession(user.id));
-  res.json({
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      displayName: user.displayName,
-      avatarUrl: user.avatarUrl,
-      role: user.role,
-    },
-  });
+  res.json({ user: sessionUser });
 });
 
 authRouter.post('/logout', (_req, res) => {
@@ -69,7 +65,7 @@ authRouter.post('/logout', (_req, res) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: req.user!.id },
-    select: { id: true, username: true, email: true, displayName: true, avatarUrl: true, role: true, bio: true },
+    select: { ...publicUserSelect, email: true, bio: true },
   });
   res.json({ user });
 });

@@ -12,12 +12,12 @@ import {
   paginate,
   paginationSchema,
   parse,
-  publicUserSelect,
 } from '../lib/http.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
-import { awardBounty, revokeBounty } from '../services/bounty.js';
+import { revokeBounty } from '../services/bounty.js';
+import { reviewSighting, sightingInclude } from '../services/sightings.js';
 
 export const sightingsRouter = Router();
 
@@ -40,12 +40,6 @@ const reviewSchema = z.object({
   status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
   note: optionalString(280),
 });
-
-const sightingInclude = {
-  poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
-  reporter: { select: publicUserSelect },
-  reviewedBy: { select: publicUserSelect },
-} satisfies Prisma.SightingInclude;
 
 sightingsRouter.get('/', async (req, res) => {
   const q = parse(
@@ -156,60 +150,7 @@ sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
     throw forbidden('Nice try, partner — you cannot verify your own sighting');
   }
 
-  const sighting = await prisma.$transaction(async (tx) => {
-    const s = await tx.sighting.update({
-      where: { id },
-      data: { status, reviewNote: note ?? null, reviewedById: me.id, reviewedAt: new Date() },
-      include: sightingInclude,
-    });
-    if (status === existing.status) return s;
-
-    if (status === 'VERIFIED') {
-      await logActivity(tx, {
-        actorId: me.id,
-        action: 'SIGHTING_VERIFIED',
-        entityType: 'SIGHTING',
-        entityId: id,
-        message: `${me.displayName} verified ${s.reporter.displayName}’s sighting of “${s.poster.alias}”`,
-      });
-      await awardBounty(tx, {
-        userId: existing.reporterId,
-        reason: 'SIGHTING_VERIFIED',
-        referenceId: id,
-        description: `verified sighting of “${existing.poster.alias}”`,
-      });
-      // Freshest verified intel becomes the poster's "last seen".
-      if (existing.seenAt > existing.poster.lastSeenAt) {
-        await tx.wantedPoster.update({
-          where: { id: existing.posterId },
-          data: {
-            lastSeenAt: existing.seenAt,
-            lastSeenLocation: existing.location,
-            ...(existing.poster.status === 'MISSING' ? { status: 'LOCATED' } : {}),
-          },
-        });
-      }
-    } else {
-      if (existing.status === 'VERIFIED') {
-        await revokeBounty(tx, {
-          userId: existing.reporterId,
-          reason: 'SIGHTING_VERIFIED',
-          referenceId: id,
-          why: `sighting of “${existing.poster.alias}” was un-verified`,
-        });
-      }
-      if (status === 'REJECTED') {
-        await logActivity(tx, {
-          actorId: me.id,
-          action: 'SIGHTING_REJECTED',
-          entityType: 'SIGHTING',
-          entityId: id,
-          message: `${me.displayName} rejected ${s.reporter.displayName}’s sighting of “${s.poster.alias}”${note ? `: ${note}` : ''}`,
-        });
-      }
-    }
-    return s;
-  });
+  const sighting = await prisma.$transaction((tx) => reviewSighting(tx, { existing, status, note, reviewer: me }));
   res.json({ sighting });
 });
 

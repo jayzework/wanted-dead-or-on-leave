@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { InvestigationStatus, Prisma } from '@prisma/client';
+import { InvestigationStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
@@ -20,7 +20,7 @@ import { awardBounty } from '../services/bounty.js';
 
 export const investigationsRouter = Router();
 
-const STATUSES = ['OPEN', 'UNDER_INVESTIGATION', 'SOLVED', 'CLOSED'] as const;
+const statusSchema = z.nativeEnum(InvestigationStatus);
 const LABEL: Record<InvestigationStatus, string> = {
   OPEN: 'Open',
   UNDER_INVESTIGATION: 'Under Investigation',
@@ -39,7 +39,7 @@ const createSchema = z.object({
   investigatorId: nullableId.optional(),
   description: z.string().trim().min(1, 'Description is required').max(4000),
   evidence: optionalString(8000),
-  status: z.enum(STATUSES).default('OPEN'),
+  status: statusSchema.default('OPEN'),
 });
 const updateSchema = createSchema.partial();
 
@@ -64,7 +64,7 @@ function canManage(req: Express.Request, inv: { createdById: number; investigato
 investigationsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
-      status: z.enum(STATUSES).optional(),
+      status: statusSchema.optional(),
       posterId: z.coerce.number().int().positive().optional(),
       investigatorId: z.coerce.number().int().positive().optional(),
       search: optionalString(80),

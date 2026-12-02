@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import { InvestigationStatus, PosterStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { publicUserSelect } from '../lib/http.js';
 
 export const dashboardRouter = Router();
 
-const ACTIVE = ['WANTED', 'MISSING', 'LOCATED'] as const;
+const ACTIVE_POSTERS: PosterStatus[] = [PosterStatus.WANTED, PosterStatus.MISSING, PosterStatus.LOCATED];
+const ACTIVE_INVESTIGATIONS: InvestigationStatus[] = [InvestigationStatus.OPEN, InvestigationStatus.UNDER_INVESTIGATION];
 
 dashboardRouter.get('/', async (_req, res) => {
   const since = new Date();
@@ -26,14 +28,14 @@ dashboardRouter.get('/', async (_req, res) => {
     recentActivity,
   ] = await Promise.all([
     prisma.wantedPoster.count(),
-    prisma.wantedPoster.count({ where: { status: { in: [...ACTIVE] } } }),
-    prisma.investigation.count({ where: { status: { in: ['OPEN', 'UNDER_INVESTIGATION'] } } }),
+    prisma.wantedPoster.count({ where: { status: { in: ACTIVE_POSTERS } } }),
+    prisma.investigation.count({ where: { status: { in: ACTIVE_INVESTIGATIONS } } }),
     prisma.sighting.count(),
     prisma.sighting.count({ where: { status: 'PENDING' } }),
     prisma.bountyTransaction.aggregate({ _sum: { points: true } }),
     prisma.wantedPoster.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.wantedPoster.findMany({
-      where: { status: { in: [...ACTIVE] } },
+      where: { status: { in: ACTIVE_POSTERS } },
       orderBy: [{ bounty: 'desc' }, { createdAt: 'asc' }],
       take: 5,
       include: { _count: { select: { sightings: true } }, createdBy: { select: publicUserSelect } },
@@ -88,7 +90,7 @@ dashboardRouter.get('/', async (_req, res) => {
     topWanted,
     latestSightings,
     recentPosters,
-    statusBreakdown: ['WANTED', 'MISSING', 'LOCATED', 'CAPTURED', 'CASE_CLOSED'].map((s) => ({
+    statusBreakdown: Object.values(PosterStatus).map((s) => ({
       status: s,
       count: statusGroups.find((g) => g.status === s)?._count._all ?? 0,
     })),

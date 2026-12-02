@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { pageMeta, paginate, paginationSchema, parse, publicUserSelect } from '../lib/http.js';
+import { ENTITY_TYPES } from '../services/activity.js';
 
 export const activityRouter = Router();
 
@@ -11,7 +12,7 @@ activityRouter.get('/', async (req, res) => {
     paginationSchema.extend({
       pageSize: z.coerce.number().int().min(1).max(100).default(25),
       actorId: z.coerce.number().int().positive().optional(),
-      entityType: z.enum(['USER', 'POSTER', 'SIGHTING', 'INVESTIGATION', 'NOTE', 'BOUNTY', 'ACHIEVEMENT']).optional(),
+      entityType: z.enum(ENTITY_TYPES).optional(),
       hideLogins: z.enum(['true', 'false']).default('true'),
     }),
     req.query,

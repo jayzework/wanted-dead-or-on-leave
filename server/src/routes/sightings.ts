@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { VerificationStatus, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
@@ -37,7 +37,7 @@ const updateSchema = createSchema.omit({ posterId: true }).partial().extend({
 });
 
 const reviewSchema = z.object({
-  status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']),
+  status: z.nativeEnum(VerificationStatus),
   note: optionalString(280),
 });
 
@@ -50,7 +50,7 @@ const include = {
 sightingsRouter.get('/', async (req, res) => {
   const q = parse(
     paginationSchema.extend({
-      status: z.enum(['PENDING', 'VERIFIED', 'REJECTED']).optional(),
+      status: z.nativeEnum(VerificationStatus).optional(),
       posterId: z.coerce.number().int().positive().optional(),
       reporterId: z.coerce.number().int().positive().optional(),
       search: optionalString(80),

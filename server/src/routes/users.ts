@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Role, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
@@ -54,7 +54,7 @@ const createSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   displayName: z.string().trim().min(1).max(80),
   password,
-  role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
+  role: z.nativeEnum(Role).default('MEMBER'),
   bio: optionalString(280),
 });
 
@@ -62,7 +62,7 @@ const adminUpdateSchema = z.object({
   username: username.optional(),
   email: z.string().trim().toLowerCase().email().max(254).optional(),
   displayName: z.string().trim().min(1).max(80).optional(),
-  role: z.enum(['ADMIN', 'MEMBER']).optional(),
+  role: z.nativeEnum(Role).optional(),
   isActive: z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean()).optional(),
   bio: optionalString(280),
   password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()),
@@ -153,7 +153,7 @@ usersRouter.get('/', requireRole('ADMIN'), async (req, res) => {
   const q = parse(
     paginationSchema.extend({
       search: z.string().trim().max(80).optional(),
-      role: z.enum(['ADMIN', 'MEMBER']).optional(),
+      role: z.nativeEnum(Role).optional(),
       active: z.enum(['true', 'false']).optional(),
     }),
     req.query,

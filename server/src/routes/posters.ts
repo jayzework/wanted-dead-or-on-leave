@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { PosterStatus, ThreatLevel, type Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   forbidden,
@@ -20,9 +20,9 @@ import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bou
 
 export const postersRouter = Router();
 
-const STATUSES = ['WANTED', 'MISSING', 'LOCATED', 'CAPTURED', 'CASE_CLOSED'] as const;
-const THREATS = ['MILDLY_ANNOYING', 'SUSPICIOUS', 'EXTREMELY_SUSPICIOUS', 'DANGEROUSLY_CHARMING', 'PUBLIC_MENACE'] as const;
-const STATUS_LABEL: Record<(typeof STATUSES)[number], string> = {
+const statusSchema = z.nativeEnum(PosterStatus);
+const threatSchema = z.nativeEnum(ThreatLevel);
+const STATUS_LABEL: Record<PosterStatus, string> = {
   WANTED: 'Wanted',
   MISSING: 'Missing',
   LOCATED: 'Located',
@@ -43,8 +43,8 @@ const posterSchema = z.object({
   lastSeenAt: z.coerce.date({ errorMap: () => ({ message: 'A valid date and time is required' }) }),
   reason: z.string().trim().min(1, 'Reason is required').max(500),
   bounty: z.coerce.number().int().min(1, 'Bounty must be at least 1').max(1_000_000),
-  threatLevel: z.enum(THREATS),
-  status: z.enum(STATUSES).default('WANTED'),
+  threatLevel: threatSchema,
+  status: statusSchema.default('WANTED'),
   targetUserId: optionalId,
 });
 
@@ -54,8 +54,8 @@ const updateSchema = posterSchema.partial().extend({
 
 const listSchema = paginationSchema.extend({
   search: optionalString(80),
-  status: z.enum(STATUSES).optional(),
-  threatLevel: z.enum(THREATS).optional(),
+  status: statusSchema.optional(),
+  threatLevel: threatSchema.optional(),
   createdBy: z.coerce.number().int().positive().optional(),
   sort: z.enum(['newest', 'oldest', 'bounty', 'lastSeen']).default('newest'),
 });

@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ApiError, api, toFormData } from '../api/client';
+import { api } from '../api/client';
 import type { ActivityLog, Achievement, BountyTransaction, Paged, User, UserStats } from '../api/types';
 import { ActivityFeed } from '../components/ActivityFeed';
-import { ImagePicker } from '../components/ImagePicker';
-import { Modal } from '../components/Modal';
-import { Avatar, ErrorState, Field, Loading, Pagination, RoleBadge, Spinner, StatCard } from '../components/ui';
+import { EditProfileModal } from '../components/EditProfileModal';
+import { PasswordModal } from '../components/PasswordModal';
+import { Avatar, ErrorState, Loading, Pagination, RoleBadge, StatCard } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { BOUNTY_REASON, fmtDate, fmtNumber, timeAgo } from '../lib/format';
@@ -171,107 +171,5 @@ export function ProfilePage() {
         </>
       )}
     </div>
-  );
-}
-
-function EditProfileModal({ open, user, onClose, onSaved }: { open: boolean; user: User; onClose: () => void; onSaved: () => void }) {
-  const { toast } = useUi();
-  const [displayName, setDisplayName] = useState(user.displayName);
-  const [email, setEmail] = useState(user.email);
-  const [bio, setBio] = useState(user.bio ?? '');
-  const [avatar, setAvatar] = useState<File | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!displayName.trim()) return toast('Display name is required', 'error');
-    setSaving(true);
-    try {
-      await api.patch('/users/me', toFormData({ displayName, email, bio, ...(avatar ? { avatar } : {}) }));
-      onSaved();
-    } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Save failed', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="Edit your profile">
-      <form onSubmit={submit} className="space-y-4">
-        <ImagePicker label="Profile photograph" currentUrl={user.avatarUrl} shape="circle" onChange={(f) => setAvatar(f)} />
-        <Field label="Display name">
-          <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} />
-        </Field>
-        <Field label="Email">
-          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
-        <Field label="Bio">
-          <textarea className="input min-h-20" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn-primary" disabled={saving}>
-            {saving && <Spinner />} Save
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { toast } = useUi();
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirmPw, setConfirmPw] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (next !== confirmPw) return setError('New passwords do not match');
-    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return setError('At least 8 characters with a letter and a number');
-    setSaving(true);
-    try {
-      await api.post('/users/me/password', { currentPassword: current, newPassword: next });
-      toast('Password changed');
-      setCurrent('');
-      setNext('');
-      setConfirmPw('');
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not change password');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="Change password" size="sm">
-      <form onSubmit={submit} className="space-y-4">
-        {error && <div className="rounded border border-rust-600/40 bg-rust-600/10 px-3 py-2 text-sm text-rust-600">{error}</div>}
-        <Field label="Current password">
-          <input className="input" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-        </Field>
-        <Field label="New password">
-          <input className="input" type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
-        </Field>
-        <Field label="Confirm new password">
-          <input className="input" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="btn-primary" disabled={saving || !current || !next}>
-            {saving && <Spinner />} Change password
-          </button>
-        </div>
-      </form>
-    </Modal>
   );
 }

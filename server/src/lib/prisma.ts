@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, type Prisma } from '@prisma/client';
 
 export const prisma = new PrismaClient();
-export type Tx = Omit<
-  PrismaClient,
-  '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'
->;
+/** A Prisma client usable inside or outside `$transaction` (the root client satisfies it too). */
+export type Tx = Prisma.TransactionClient;

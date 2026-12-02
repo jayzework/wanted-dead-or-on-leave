@@ -4,7 +4,7 @@ import { publicUserSelect } from '../lib/http.js';
 
 export const dashboardRouter = Router();
 
-const ACTIVE = ['WANTED', 'MISSING', 'LOCATED'] as const;
+const ACTIVE_POSTER_STATUSES = ['WANTED', 'MISSING', 'LOCATED'] as const;
 
 dashboardRouter.get('/', async (_req, res) => {
   const since = new Date();
@@ -26,14 +26,14 @@ dashboardRouter.get('/', async (_req, res) => {
     recentActivity,
   ] = await Promise.all([
     prisma.wantedPoster.count(),
-    prisma.wantedPoster.count({ where: { status: { in: [...ACTIVE] } } }),
+    prisma.wantedPoster.count({ where: { status: { in: [...ACTIVE_POSTER_STATUSES] } } }),
     prisma.investigation.count({ where: { status: { in: ['OPEN', 'UNDER_INVESTIGATION'] } } }),
     prisma.sighting.count(),
     prisma.sighting.count({ where: { status: 'PENDING' } }),
     prisma.bountyTransaction.aggregate({ _sum: { points: true } }),
     prisma.wantedPoster.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.wantedPoster.findMany({
-      where: { status: { in: [...ACTIVE] } },
+      where: { status: { in: [...ACTIVE_POSTER_STATUSES] } },
       orderBy: [{ bounty: 'desc' }, { createdAt: 'asc' }],
       take: 5,
       include: { _count: { select: { sightings: true } }, createdBy: { select: publicUserSelect } },

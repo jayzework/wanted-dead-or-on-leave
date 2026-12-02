@@ -13,7 +13,7 @@ import {
   parse,
   publicUserSelect,
 } from '../lib/http.js';
-import { isAdmin } from '../middleware/auth.js';
+import { canEditPoster } from '../lib/policies.js';
 import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bounty.js';
@@ -164,7 +164,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   const me = req.user!;
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
-  if (existing.createdById !== me.id && !isAdmin(req)) {
+  if (!canEditPoster(me, existing)) {
     throw forbidden('Only the poster’s creator or an administrator can edit it');
   }
 
@@ -214,7 +214,7 @@ postersRouter.delete('/:id', async (req, res) => {
   const me = req.user!;
   const existing = await prisma.wantedPoster.findUnique({ where: { id } });
   if (!existing) throw notFound('Wanted poster');
-  if (existing.createdById !== me.id && !isAdmin(req)) {
+  if (!canEditPoster(me, existing)) {
     throw forbidden('Only the poster’s creator or an administrator can delete it');
   }
   const sightingPhotos = await prisma.sighting.findMany({

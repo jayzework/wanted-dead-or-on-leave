@@ -14,4 +14,4 @@ const run = (cmd) => execSync(cmd, { stdio: 'inherit', env });
 console.log(`🧪 Preparing test database ${url.pathname.slice(1)}…`);
 run('npx prisma migrate deploy');
 run('npx tsx prisma/seed.ts');
-run('node --import tsx --test --test-concurrency=1 test/api.test.ts');
+run('node --import tsx --test --test-concurrency=1 test/trend.test.ts test/api.test.ts');

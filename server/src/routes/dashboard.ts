@@ -1,15 +1,15 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { publicUserSelect } from '../lib/http.js';
+import { buildDailyTrend, trendWindowStart } from '../services/trend.js';
 
 export const dashboardRouter = Router();
 
 const ACTIVE = ['WANTED', 'MISSING', 'LOCATED'] as const;
 
 dashboardRouter.get('/', async (_req, res) => {
-  const since = new Date();
-  since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - 13);
+  const now = new Date();
+  const since = trendWindowStart(14, now);
 
   const [
     totalPosters,
@@ -61,19 +61,7 @@ dashboardRouter.get('/', async (_req, res) => {
   ]);
 
   // Bucket sightings per day for the last 14 days (server local time).
-  const trend: { date: string; reported: number; verified: number }[] = [];
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(since);
-    d.setDate(since.getDate() + i);
-    trend.push({ date: d.toISOString().slice(0, 10), reported: 0, verified: 0 });
-  }
-  for (const r of trendRows) {
-    const idx = Math.floor((r.createdAt.getTime() - since.getTime()) / 86_400_000);
-    if (idx >= 0 && idx < 14) {
-      trend[idx].reported++;
-      if (r.status === 'VERIFIED') trend[idx].verified++;
-    }
-  }
+  const trend = buildDailyTrend(trendRows, 14, now);
 
   res.json({
     stats: {

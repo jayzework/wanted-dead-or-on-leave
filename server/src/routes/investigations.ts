@@ -4,6 +4,7 @@ import type { InvestigationStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
+  clearableString,
   forbidden,
   getId,
   notFound,
@@ -41,7 +42,9 @@ const createSchema = z.object({
   evidence: optionalString(8000),
   status: z.enum(STATUSES).default('OPEN'),
 });
-const updateSchema = createSchema.partial();
+const updateSchema = createSchema.partial().extend({
+  evidence: clearableString(8000),
+});
 
 const noteSchema = z.object({
   content: z.string().trim().min(1, 'Note cannot be empty').max(4000),

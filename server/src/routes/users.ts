@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import {
   badRequest,
+  clearableString,
   forbidden,
   getId,
   notFound,
@@ -64,14 +65,14 @@ const adminUpdateSchema = z.object({
   displayName: z.string().trim().min(1).max(80).optional(),
   role: z.enum(['ADMIN', 'MEMBER']).optional(),
   isActive: z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean()).optional(),
-  bio: optionalString(280),
+  bio: clearableString(280),
   password: z.preprocess((v) => (v === '' ? undefined : v), password.optional()),
 });
 
 const selfUpdateSchema = z.object({
   displayName: z.string().trim().min(1).max(80).optional(),
   email: z.string().trim().toLowerCase().email().max(254).optional(),
-  bio: optionalString(280),
+  bio: clearableString(280),
 });
 
 const passwordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });

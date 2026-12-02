@@ -250,6 +250,32 @@ describe('investigations', () => {
     const logs = await prisma.activityLog.count({ where: { entityType: 'INVESTIGATION', entityId: id } });
     assert.ok(logs >= 4, 'activity is logged');
   });
+
+  test('PATCH clears evidence with an empty string or null; omitting it leaves it unchanged', async () => {
+    const poster = await prisma.wantedPoster.findFirstOrThrow();
+    const created = await call('POST', '/api/investigations', {
+      cookie: john.cookie,
+      json: { title: 'Evidence case', posterId: poster.id, description: 'Testing', evidence: 'Crumbs on the counter' },
+    });
+    assert.equal(created.status, 201);
+    const id = created.body.investigation.id;
+    const evidence = async () => (await prisma.investigation.findUniqueOrThrow({ where: { id } })).evidence;
+
+    let r = await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { title: 'Renamed case' } });
+    assert.equal(r.status, 200);
+    assert.equal(await evidence(), 'Crumbs on the counter');
+
+    r = await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { evidence: '' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.investigation.evidence, null);
+    assert.equal(await evidence(), null);
+
+    await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { evidence: 'Fresh clue' } });
+    assert.equal(await evidence(), 'Fresh clue');
+    r = await call('PATCH', `/api/investigations/${id}`, { cookie: john.cookie, json: { evidence: null } });
+    assert.equal(r.status, 200);
+    assert.equal(await evidence(), null);
+  });
 });
 
 describe('user management', () => {
@@ -275,6 +301,39 @@ describe('user management', () => {
   test('admins cannot deactivate themselves', async () => {
     const r = await call('PATCH', `/api/users/${admin.user.id}`, { cookie: admin.cookie, json: { isActive: false } });
     assert.equal(r.status, 400);
+  });
+
+  test('bio can be cleared via PATCH /users/me and /users/:id; omitting it leaves it unchanged', async () => {
+    const bio = async () => (await prisma.user.findUniqueOrThrow({ where: { id: mei.user.id } })).bio;
+
+    // Self-service uses multipart, like the profile form.
+    const set = new FormData();
+    set.append('bio', 'Sweet tooth, quick hands');
+    assert.equal((await call('PATCH', '/api/users/me', { cookie: mei.cookie, form: set })).status, 200);
+    assert.equal(await bio(), 'Sweet tooth, quick hands');
+
+    const keep = new FormData();
+    keep.append('displayName', 'Mei Lin Zhou');
+    assert.equal((await call('PATCH', '/api/users/me', { cookie: mei.cookie, form: keep })).status, 200);
+    assert.equal(await bio(), 'Sweet tooth, quick hands');
+
+    const clear = new FormData();
+    clear.append('bio', '');
+    const r = await call('PATCH', '/api/users/me', { cookie: mei.cookie, form: clear });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.user.bio, null);
+    assert.equal(await bio(), null);
+
+    // Admin edit (JSON, like the users page).
+    await call('PATCH', `/api/users/${mei.user.id}`, { cookie: admin.cookie, json: { bio: 'Set by the sheriff' } });
+    assert.equal(await bio(), 'Set by the sheriff');
+    await call('PATCH', `/api/users/${mei.user.id}`, { cookie: admin.cookie, json: { role: 'MEMBER' } });
+    assert.equal(await bio(), 'Set by the sheriff');
+    assert.equal((await call('PATCH', `/api/users/${mei.user.id}`, { cookie: admin.cookie, json: { bio: '' } })).status, 200);
+    assert.equal(await bio(), null);
+    await call('PATCH', `/api/users/${mei.user.id}`, { cookie: admin.cookie, json: { bio: 'Again' } });
+    assert.equal((await call('PATCH', `/api/users/${mei.user.id}`, { cookie: admin.cookie, json: { bio: null } })).status, 200);
+    assert.equal(await bio(), null);
   });
 
   test('weak passwords are rejected', async () => {

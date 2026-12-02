@@ -9,6 +9,7 @@ import { PrismaClient, type BountyReason, type Prisma } from '@prisma/client';
 import { ACHIEVEMENTS } from '../src/services/achievements.js';
 import { statsForUsers } from '../src/services/stats.js';
 import { POINTS } from '../src/services/bounty.js';
+import { BCRYPT_ROUNDS } from '../src/constants.js';
 
 const prisma = new PrismaClient();
 const PASSWORD = process.env.SEED_PASSWORD || 'Howdy123!';
@@ -43,7 +44,7 @@ async function main() {
   );
 
   // ---------- Users ----------
-  const hash = await bcrypt.hash(PASSWORD, 12);
+  const hash = await bcrypt.hash(PASSWORD, BCRYPT_ROUNDS);
   const u: Record<U, number> = {} as Record<U, number>;
   const names: Record<number, string> = {};
   for (const [i, x] of USERS.entries()) {

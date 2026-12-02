@@ -4,6 +4,7 @@ import type { Investigation, InvestigationStatus, PosterRef, PublicUser } from '
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { INVESTIGATION } from '../lib/format';
+import { POINTS } from '../lib/constants';
 import { Modal } from './Modal';
 import { Field, Spinner } from './ui';
 
@@ -99,7 +100,7 @@ export function InvestigationForm({ open, onClose, onSaved, presetPosterId, edit
               ))}
             </select>
           </Field>
-          <Field label="Status" hint={status === 'SOLVED' ? 'Solving pays the investigator 100 pts' : undefined}>
+          <Field label="Status" hint={status === 'SOLVED' ? `Solving pays the investigator ${POINTS.INVESTIGATION_SOLVED} pts` : undefined}>
             <select className="input" value={status} onChange={(e) => setStatus(e.target.value as InvestigationStatus)}>
               {(Object.keys(INVESTIGATION) as InvestigationStatus[])
                 .filter((s) => editing || s !== 'SOLVED')

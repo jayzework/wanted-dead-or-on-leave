@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { Tx } from '../lib/prisma.js';
+import { ACTIVITY_MESSAGE_MAX_LEN } from '../constants.js';
 
 export type ActivityAction =
   | 'USER_LOGGED_IN'
@@ -42,7 +43,7 @@ export async function logActivity(tx: Tx, a: ActivityInput) {
       action: a.action,
       entityType: a.entityType,
       entityId: a.entityId ?? null,
-      message: a.message.slice(0, 300),
+      message: a.message.slice(0, ACTIVITY_MESSAGE_MAX_LEN),
       metadata: a.metadata,
     },
   });

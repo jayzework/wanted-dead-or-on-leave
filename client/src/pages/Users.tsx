@@ -7,6 +7,7 @@ import { Avatar, ErrorState, Field, Loading, PageHeader, Pagination, RoleBadge, 
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { fmtNumber, timeAgo } from '../lib/format';
+import { PAGE_SIZE } from '../lib/constants';
 import { useApi, useDebounced } from '../lib/useApi';
 
 interface FormState {
@@ -117,7 +118,7 @@ export function UsersPage() {
 
   useEffect(() => setPage(1), [q, role, active]);
 
-  const { data, error, loading, reload } = useApi(() => api.get<Paged<User>>('/users', { page, pageSize: 10, search: q, role, active }), [page, q, role, active]);
+  const { data, error, loading, reload } = useApi(() => api.get<Paged<User>>('/users', { page, pageSize: PAGE_SIZE.USERS, search: q, role, active }), [page, q, role, active]);
 
   const toggleActive = async (u: User) => {
     const deactivating = u.isActive;

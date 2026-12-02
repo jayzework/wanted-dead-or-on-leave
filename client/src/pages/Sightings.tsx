@@ -8,6 +8,7 @@ import { Avatar, EmptyState, ErrorState, Field, Loading, PageHeader, Pagination,
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { fmtDateTime, timeAgo } from '../lib/format';
+import { PAGE_SIZE, POINTS } from '../lib/constants';
 import { useApi, useDebounced } from '../lib/useApi';
 
 type SightingsResponse = Paged<Sighting> & { statusCounts: Partial<Record<VerificationStatus, number>> };
@@ -51,7 +52,7 @@ export function SightingsPage() {
     () =>
       api.get<SightingsResponse>('/sightings', {
         page,
-        pageSize: 10,
+        pageSize: PAGE_SIZE.SIGHTINGS,
         status,
         posterId,
         search: q,
@@ -64,7 +65,7 @@ export function SightingsPage() {
     setBusyId(s.id);
     try {
       await api.post(`/sightings/${s.id}/review`, { status: next, note });
-      toast(next === 'VERIFIED' ? `Verified! ${s.reporter?.displayName} earns 20 points 💰` : next === 'REJECTED' ? 'Sighting rejected' : 'Sighting reset to pending');
+      toast(next === 'VERIFIED' ? `Verified! ${s.reporter?.displayName} earns ${POINTS.SIGHTING_VERIFIED} points 💰` : next === 'REJECTED' ? 'Sighting rejected' : 'Sighting reset to pending');
       reload();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Review failed', 'error');
@@ -76,7 +77,7 @@ export function SightingsPage() {
   const remove = async (s: Sighting) => {
     const ok = await confirm({
       title: 'Delete this sighting?',
-      message: s.status === 'VERIFIED' ? 'This sighting was verified — the reporter will lose the 20 points it earned.' : 'This cannot be undone.',
+      message: s.status === 'VERIFIED' ? `This sighting was verified — the reporter will lose the ${POINTS.SIGHTING_VERIFIED} points it earned.` : 'This cannot be undone.',
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -97,7 +98,7 @@ export function SightingsPage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Sightings & Reports"
-        subtitle={isAdmin ? 'Review incoming intel. Verified sightings pay 20 points.' : 'Seen something suspicious? Report it. Verified sightings pay 20 points.'}
+        subtitle={isAdmin ? `Review incoming intel. Verified sightings pay ${POINTS.SIGHTING_VERIFIED} points.` : `Seen something suspicious? Report it. Verified sightings pay ${POINTS.SIGHTING_VERIFIED} points.`}
         actions={
           <button className="btn-primary" onClick={() => setFormOpen(true)}>
             👀 Report sighting
@@ -275,7 +276,7 @@ export function SightingsPage() {
         >
           <p className="text-sm text-ink-soft">
             Rejecting <b>{rejecting?.reporter?.displayName}</b>’s sighting of “{rejecting?.poster?.alias}”.
-            {rejecting?.status === 'VERIFIED' && ' Their 20 points will be revoked.'}
+            {rejecting?.status === 'VERIFIED' && ` Their ${POINTS.SIGHTING_VERIFIED} points will be revoked.`}
           </p>
           <Field label="Reason (optional, shown to the reporter)">
             <textarea className="input min-h-20" value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} maxLength={280} placeholder="e.g. Hearsay. Need photographic evidence." />

@@ -23,7 +23,7 @@ declare global {
 
 export function signSession(userId: number): string {
   return jwt.sign({ sub: String(userId) }, config.jwtSecret, {
-    expiresIn: config.jwtExpiresIn as jwt.SignOptions['expiresIn'],
+    expiresIn: Math.floor(config.sessionTtlMs / 1000),
     algorithm: 'HS256',
   });
 }
@@ -33,7 +33,7 @@ export function setSessionCookie(res: Response, token: string) {
     httpOnly: true,
     sameSite: 'lax',
     secure: config.isProd,
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: config.sessionTtlMs,
     path: '/',
   });
 }

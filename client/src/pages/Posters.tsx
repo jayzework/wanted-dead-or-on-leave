@@ -6,6 +6,7 @@ import { PosterCard } from '../components/PosterCard';
 import { EmptyState, ErrorState, Loading, PageHeader, Pagination } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { POSTER_STATUS, THREAT } from '../lib/format';
+import { PAGE_SIZE, POINTS } from '../lib/constants';
 import { useApi, useDebounced } from '../lib/useApi';
 
 export function PostersPage() {
@@ -35,7 +36,7 @@ export function PostersPage() {
     () =>
       api.get<Paged<Poster>>('/posters', {
         page,
-        pageSize: 12,
+        pageSize: PAGE_SIZE.POSTERS,
         status,
         threatLevel,
         sort,
@@ -49,7 +50,7 @@ export function PostersPage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Wanted Posters"
-        subtitle="The town notice board. Nail one up, earn 10 points."
+        subtitle={`The town notice board. Nail one up, earn ${POINTS.POSTER_CREATED} points.`}
         actions={
           <Link to="/posters/new" className="btn-primary">
             📜 New wanted poster

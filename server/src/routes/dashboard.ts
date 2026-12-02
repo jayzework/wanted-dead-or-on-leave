@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { publicUserSelect } from '../lib/http.js';
+import { DASHBOARD_TREND_DAYS, DAY_MS } from '../constants.js';
 
 export const dashboardRouter = Router();
 
@@ -9,7 +10,7 @@ const ACTIVE = ['WANTED', 'MISSING', 'LOCATED'] as const;
 dashboardRouter.get('/', async (_req, res) => {
   const since = new Date();
   since.setHours(0, 0, 0, 0);
-  since.setDate(since.getDate() - 13);
+  since.setDate(since.getDate() - (DASHBOARD_TREND_DAYS - 1));
 
   const [
     totalPosters,
@@ -60,16 +61,16 @@ dashboardRouter.get('/', async (_req, res) => {
     }),
   ]);
 
-  // Bucket sightings per day for the last 14 days (server local time).
+  // Bucket sightings per day for the last DASHBOARD_TREND_DAYS days (server local time).
   const trend: { date: string; reported: number; verified: number }[] = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < DASHBOARD_TREND_DAYS; i++) {
     const d = new Date(since);
     d.setDate(since.getDate() + i);
     trend.push({ date: d.toISOString().slice(0, 10), reported: 0, verified: 0 });
   }
   for (const r of trendRows) {
-    const idx = Math.floor((r.createdAt.getTime() - since.getTime()) / 86_400_000);
-    if (idx >= 0 && idx < 14) {
+    const idx = Math.floor((r.createdAt.getTime() - since.getTime()) / DAY_MS);
+    if (idx >= 0 && idx < DASHBOARD_TREND_DAYS) {
       trend[idx].reported++;
       if (r.status === 'VERIFIED') trend[idx].verified++;
     }

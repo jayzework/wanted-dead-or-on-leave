@@ -3,6 +3,7 @@ import { ApiError, api, toFormData } from '../api/client';
 import type { PosterRef, Sighting } from '../api/types';
 import { useUi } from '../context/UiContext';
 import { fromLocalInput, toLocalInput } from '../lib/format';
+import { POINTS } from '../lib/constants';
 import { ImagePicker } from './ImagePicker';
 import { Modal } from './Modal';
 import { Field, Spinner } from './ui';
@@ -63,7 +64,7 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
       const { sighting } = editing
         ? await api.patch<{ sighting: Sighting }>(`/sightings/${editing.id}`, fd)
         : await api.post<{ sighting: Sighting }>('/sightings', fd);
-      toast(editing ? 'Sighting updated' : 'Sighting reported! If verified you’ll earn 20 points 👀');
+      toast(editing ? 'Sighting updated' : `Sighting reported! If verified you’ll earn ${POINTS.SIGHTING_VERIFIED} points 👀`);
       onSaved(sighting);
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) {

@@ -2,13 +2,9 @@ import type { BountyReason } from '@prisma/client';
 import type { Tx } from '../lib/prisma.js';
 import { logActivity } from './activity.js';
 import { evaluateAchievements } from './achievements.js';
+import { BOUNTY_DESCRIPTION_MAX_LEN, POINTS } from '../constants.js';
 
-export const POINTS: Record<BountyReason, number> = {
-  POSTER_CREATED: 10,
-  SIGHTING_VERIFIED: 20,
-  CAPTURE_INFO: 50,
-  INVESTIGATION_SOLVED: 100,
-};
+export { POINTS };
 
 /**
  * Award points for an achievement exactly once. The DB unique constraint on
@@ -22,7 +18,7 @@ export async function awardBounty(
 ): Promise<boolean> {
   const points = POINTS[args.reason];
   const { count } = await tx.bountyTransaction.createMany({
-    data: [{ ...args, points, description: args.description.slice(0, 200) }],
+    data: [{ ...args, points, description: args.description.slice(0, BOUNTY_DESCRIPTION_MAX_LEN) }],
     skipDuplicates: true,
   });
   if (count === 0) return false;

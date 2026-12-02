@@ -4,6 +4,7 @@ import type { ActivityLog, Paged, PublicUser } from '../api/types';
 import { ActivityFeed } from '../components/ActivityFeed';
 import { EmptyState, ErrorState, Loading, PageHeader, Pagination } from '../components/ui';
 import { useApi } from '../lib/useApi';
+import { PAGE_SIZE } from '../lib/constants';
 
 const TYPES = [
   ['', 'All activity'],
@@ -41,7 +42,7 @@ export function ActivityPage() {
 
   const people = useApi(() => api.get<{ users: PublicUser[] }>('/users/directory'), []);
   const { data, error, loading, reload } = useApi(
-    () => api.get<Paged<ActivityLog>>('/activity', { page, pageSize: 25, entityType, actorId, hideLogins: !showLogins }),
+    () => api.get<Paged<ActivityLog>>('/activity', { page, pageSize: PAGE_SIZE.ACTIVITY, entityType, actorId, hideLogins: !showLogins }),
     [page, entityType, actorId, showLogins],
   );
 

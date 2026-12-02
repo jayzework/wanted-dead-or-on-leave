@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { BCRYPT_ROUNDS } from '../constants.js';
 import { HttpError, parse } from '../lib/http.js';
 import { clearSessionCookie, requireAuth, setSessionCookie, signSession } from '../middleware/auth.js';
 import { logActivity } from '../services/activity.js';
@@ -25,7 +26,7 @@ const loginSchema = z.object({
 });
 
 // Used to keep timing similar whether or not the user exists.
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
 authRouter.post('/login', loginLimiter, async (req, res) => {
   const { identifier, password } = parse(loginSchema, req.body);

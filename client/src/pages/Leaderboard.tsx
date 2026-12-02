@@ -50,12 +50,12 @@ export function LeaderboardPage() {
         subtitle="Who’s the fastest gun in the office?"
         actions={
           <div className="flex flex-wrap gap-2">
-            <div className="flex rounded-lg border border-saddle-600 bg-saddle-800 p-1" role="tablist">
+            <div className="flex rounded-lg border border-saddle-600 bg-saddle-800 p-1" role="group" aria-label="Leaderboard period">
               {(['all', 'month'] as const).map((p) => (
                 <button
                   key={p}
-                  role="tab"
-                  aria-selected={period === p}
+                  type="button"
+                  aria-pressed={period === p}
                   onClick={() => setPeriod(p)}
                   className={`rounded-md px-3 py-1.5 text-sm font-semibold transition ${period === p ? 'bg-gold-500 text-saddle-950' : 'text-parchment-200 hover:text-parchment-50'}`}
                 >

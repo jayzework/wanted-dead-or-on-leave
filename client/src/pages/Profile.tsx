@@ -10,6 +10,10 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { BOUNTY_REASON, fmtDate, fmtNumber, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { useRovingTabs } from '../lib/useRovingTabs';
+
+const PROFILE_TABS = ['history', 'activity'] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number];
 
 interface ProfileData {
   user: User;
@@ -24,7 +28,8 @@ export function ProfilePage() {
   const { toast } = useUi();
   const userId = params.id ? Number(params.id) : me!.id;
   const isMe = userId === me?.id;
-  const [tab, setTab] = useState<'history' | 'activity'>('history');
+  const [tab, setTab] = useState<ProfileTab>('history');
+  const tabs = useRovingTabs(PROFILE_TABS, tab, setTab);
   const [actPage, setActPage] = useState(1);
   const [editOpen, setEditOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
@@ -102,7 +107,7 @@ export function ProfilePage() {
       </div>
 
       <div className="card p-6">
-        <div className="mb-4 flex gap-1 border-b border-parchment-400" role="tablist">
+        <div className="mb-4 flex gap-1 border-b border-parchment-400" {...tabs.getTabListProps('Profile history')}>
           {(
             [
               ['history', '💰 Bounty history'],
@@ -111,9 +116,7 @@ export function ProfilePage() {
           ).map(([k, label]) => (
             <button
               key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setTab(k)}
+              {...tabs.getTabProps(k)}
               className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === k ? 'border-gold-500 text-ink' : 'border-transparent text-ink-soft hover:text-ink'}`}
             >
               {label}
@@ -121,8 +124,8 @@ export function ProfilePage() {
           ))}
         </div>
 
-        {tab === 'history' ? (
-          data.transactions.length === 0 ? (
+        <div {...tabs.getTabPanelProps('history')} hidden={tab !== 'history'}>
+          {data.transactions.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink-soft">No bounty points yet. Go nail up a poster!</p>
           ) : (
             <ul className="divide-y divide-dashed divide-parchment-400">
@@ -139,19 +142,22 @@ export function ProfilePage() {
                 </li>
               ))}
             </ul>
-          )
-        ) : activity.loading && !activity.data ? (
-          <Loading />
-        ) : activity.data?.items.length ? (
-          <>
-            <ActivityFeed items={activity.data.items} />
-            <div className="[&_button]:!text-ink">
-              <Pagination page={activity.data.page} totalPages={activity.data.totalPages} onChange={setActPage} />
-            </div>
-          </>
-        ) : (
-          <p className="py-6 text-center text-sm text-ink-soft">No activity recorded yet.</p>
-        )}
+          )}
+        </div>
+        <div {...tabs.getTabPanelProps('activity')} hidden={tab !== 'activity'}>
+          {activity.loading && !activity.data ? (
+            <Loading />
+          ) : activity.data?.items.length ? (
+            <>
+              <ActivityFeed items={activity.data.items} />
+              <div className="[&_button]:!text-ink">
+                <Pagination page={activity.data.page} totalPages={activity.data.totalPages} onChange={setActPage} />
+              </div>
+            </>
+          ) : (
+            <p className="py-6 text-center text-sm text-ink-soft">No activity recorded yet.</p>
+          )}
+        </div>
       </div>
 
       {isMe && (

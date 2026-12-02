@@ -162,7 +162,9 @@ export function SightingsPage() {
                       {s.poster?.photoUrl ? (
                         <img src={s.poster.photoUrl} alt="" className="h-full w-full object-cover sepia-[.4]" />
                       ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-parchment-200 text-2xl">🤠</div>
+                        <div className="flex h-full w-full items-center justify-center bg-parchment-200 text-2xl" aria-hidden>
+                          🤠
+                        </div>
                       )}
                     </div>
                     <div>

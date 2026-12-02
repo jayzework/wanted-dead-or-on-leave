@@ -64,13 +64,17 @@ export function PosterStatusBadge({ status }: { status: PosterStatus }) {
 export function ThreatMeter({ level, dark = false }: { level: ThreatLevel; dark?: boolean }) {
   const t = THREAT[level];
   return (
-    <span className="inline-flex items-center gap-1.5" title={`Threat level: ${t.label} (${t.skulls}/5)`}>
+    <span className="inline-flex items-center gap-1.5">
       <span className="flex gap-0.5" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
           <span key={i} className={`h-2 w-3 rounded-sm ${i < t.skulls ? 'bg-rust-500' : dark ? 'bg-saddle-700' : 'bg-parchment-300'}`} />
         ))}
       </span>
-      <span className={`text-xs font-semibold ${dark ? 'text-parchment-200' : 'text-ink-soft'}`}>{t.label}</span>
+      <span className={`text-xs font-semibold ${dark ? 'text-parchment-200' : 'text-ink-soft'}`}>
+        <span className="sr-only">Threat level: </span>
+        {t.label}
+        <span className="sr-only"> ({t.skulls} of 5)</span>
+      </span>
     </span>
   );
 }

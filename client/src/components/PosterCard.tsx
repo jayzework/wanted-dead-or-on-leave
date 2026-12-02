@@ -14,10 +14,14 @@ const STAMP: Partial<Record<Poster['status'], string>> = {
 export function PosterCard({ poster, index = 0 }: { poster: Poster; index?: number }) {
   const tilt = ['-rotate-1', 'rotate-1', 'rotate-0', '-rotate-[0.5deg]', 'rotate-[0.6deg]'][index % 5];
   const header = poster.status === 'MISSING' ? 'MISSING' : 'WANTED';
+  const threat = THREAT[poster.threatLevel];
+  const { sightings, investigations } = poster._count;
+  const countsLabel = `${sightings} ${sightings === 1 ? 'sighting' : 'sightings'}, ${investigations} ${investigations === 1 ? 'investigation' : 'investigations'}`;
   return (
     <Link
       to={`/posters/${poster.id}`}
-      className={`group relative block ${tilt} animate-fade-in transition duration-300 hover:z-10 hover:rotate-0 hover:scale-[1.03]`}
+      aria-label={`“${poster.alias}”, ${poster.targetName}, ${POSTER_STATUS[poster.status].label}`}
+      className={`group relative block ${tilt} animate-fade-in transition duration-300 hover:z-10 hover:rotate-0 motion-safe:hover:scale-[1.03] motion-reduce:transition-none`}
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
       {/* nail */}
@@ -51,11 +55,17 @@ export function PosterCard({ poster, index = 0 }: { poster: Poster; index?: numb
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-ink-soft">
-          <span title={THREAT[poster.threatLevel].label}>
-            {'💀'.repeat(THREAT[poster.threatLevel].skulls)}
+          <span>
+            <span aria-hidden>{'💀'.repeat(threat.skulls)}</span>
+            <span className="sr-only">
+              Threat level: {threat.label} ({threat.skulls} of 5)
+            </span>
           </span>
           <span>
-            👀 {poster._count.sightings} · 🗂️ {poster._count.investigations}
+            <span aria-hidden>
+              👀 {sightings} · 🗂️ {investigations}
+            </span>
+            <span className="sr-only">{countsLabel}</span>
           </span>
         </div>
       </article>

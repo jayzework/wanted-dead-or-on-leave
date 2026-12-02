@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useDialog } from '../lib/useDialog';
 
 interface Props {
   open: boolean;
@@ -14,22 +15,15 @@ const SIZES = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
 export function Modal({ open, onClose, title, children, size = 'md' }: Props) {
   const panel = useRef<HTMLDivElement>(null);
 
+  useDialog(panel, { open, onClose });
+
   useEffect(() => {
     if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    setTimeout(() => {
-      const target = panel.current?.querySelector<HTMLElement>('[autofocus], input, textarea, select, button');
-      target?.focus();
-    }, 0);
     return () => {
-      document.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
-      prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   return createPortal(
@@ -40,7 +34,8 @@ export function Modal({ open, onClose, title, children, size = 'md' }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`card relative max-h-[92vh] w-full ${SIZES[size]} animate-pop-in overflow-y-auto rounded-b-none p-6 sm:rounded-xl`}
+        tabIndex={-1}
+        className={`card relative max-h-[92vh] w-full ${SIZES[size]} animate-pop-in overflow-y-auto rounded-b-none p-6 outline-none sm:rounded-xl`}
       >
         <div className="mb-4 flex items-start justify-between gap-4 border-b border-dashed border-parchment-400 pb-3">
           <h2 className="heading-western text-xl text-ink">{title}</h2>

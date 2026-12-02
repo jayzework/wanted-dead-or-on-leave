@@ -68,7 +68,7 @@ export function Layout() {
         ))}
         <button
           onClick={doLogout}
-          className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-parchment-200/80 transition hover:bg-saddle-800 hover:text-rust-500"
+          className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-parchment-200/80 transition hover:bg-saddle-800 hover:text-rust-300"
         >
           <span className="text-base transition group-hover:scale-110" aria-hidden>
             🚪

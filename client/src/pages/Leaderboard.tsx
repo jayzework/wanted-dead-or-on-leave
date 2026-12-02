@@ -94,7 +94,7 @@ export function LeaderboardPage() {
                       <Avatar user={r.user} size={place === 1 ? 76 : 60} ring={false} />
                     </div>
                     <div className="mt-2 line-clamp-1 text-sm font-semibold text-parchment-50">{r.user.displayName}</div>
-                    <div className="font-type text-[11px] uppercase tracking-wider text-gold-300">{r.title}</div>
+                    <div className="font-type text-xs uppercase tracking-wider text-gold-300">{r.title}</div>
                     <div className={`mt-2 flex w-full items-start justify-center rounded-t-lg border-x border-t border-gold-600/50 bg-gradient-to-b from-saddle-700 to-saddle-850 pt-2 ${height}`}>
                       <span className="heading-western text-xl text-gold-300">{fmtNumber(r.points)}</span>
                     </div>
@@ -125,7 +125,7 @@ export function LeaderboardPage() {
                     return (
                       <tr key={r.user.id} className={`transition hover:bg-parchment-200/50 ${me ? 'bg-gold-300/25' : ''}`}>
                         <td className="table-cell">
-                          <span className={`heading-western text-lg ${r.rank <= 3 ? 'text-gold-600' : 'text-ink-soft'}`}>#{r.rank}</span>
+                          <span className={`heading-western text-lg ${r.rank <= 3 ? 'text-gold-700' : 'text-ink-soft'}`}>#{r.rank}</span>
                         </td>
                         <td className="table-cell">
                           <div className="flex items-center gap-3">
@@ -196,7 +196,7 @@ export function LeaderboardPage() {
                     <div>
                       <div className="text-sm font-semibold">{a.name}</div>
                       <div className="text-xs text-ink-soft">{a.description}</div>
-                      <div className="mt-1 text-[11px] font-semibold text-gold-600">
+                      <div className="mt-1 text-xs font-semibold text-gold-700">
                         {a._count.users} {a._count.users === 1 ? 'deputy' : 'deputies'} unlocked
                       </div>
                     </div>

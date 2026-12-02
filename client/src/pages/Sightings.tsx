@@ -118,7 +118,7 @@ export function SightingsPage() {
               className={`btn btn-sm rounded-full ${active ? 'bg-gold-500 text-saddle-950' : 'bg-saddle-800 text-parchment-200 hover:bg-saddle-700'}`}
             >
               {t.label}
-              <span className={`rounded-full px-1.5 text-[10px] ${active ? 'bg-saddle-950/15' : 'bg-saddle-950/40'}`}>{n}</span>
+              <span className={`rounded-full px-1.5 text-xs ${active ? 'bg-saddle-950/15' : 'bg-saddle-950/40'}`}>{n}</span>
             </button>
           );
         })}
@@ -239,7 +239,7 @@ export function SightingsPage() {
                         🗑️ Delete
                       </button>
                     )}
-                    {isAdmin && own && s.status === 'PENDING' && <span className="text-[11px] italic text-ink-soft">Another sheriff must verify your own report</span>}
+                    {isAdmin && own && s.status === 'PENDING' && <span className="text-xs italic text-ink-soft">Another sheriff must verify your own report</span>}
                   </div>
                 </li>
               );

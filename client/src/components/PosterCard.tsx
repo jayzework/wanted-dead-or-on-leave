@@ -6,7 +6,7 @@ import { SuspectSketch } from './ui';
 const STAMP: Partial<Record<Poster['status'], string>> = {
   CAPTURED: 'text-sage-600 border-sage-600',
   CASE_CLOSED: 'text-ink-soft border-ink-soft',
-  LOCATED: 'text-gold-600 border-gold-600',
+  LOCATED: 'text-gold-700 border-gold-700',
   MISSING: 'text-saddle-600 border-saddle-600',
 };
 
@@ -46,11 +46,11 @@ export function PosterCard({ poster, index = 0 }: { poster: Poster; index?: numb
         <p className="mx-auto mt-2 line-clamp-2 max-w-[28ch] text-xs leading-snug text-ink-soft">{poster.reason}</p>
 
         <div className="my-3 border-t-2 border-b border-saddle-700/40 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-[0.3em] text-ink-soft">Reward</div>
+          <div className="text-xs font-bold uppercase tracking-[0.3em] text-ink-soft">Reward</div>
           <div className="heading-western text-2xl text-rust-600">{fmtNumber(poster.bounty)} pts</div>
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-ink-soft">
+        <div className="flex items-center justify-between text-xs text-ink-soft">
           <span title={THREAT[poster.threatLevel].label}>
             {'💀'.repeat(THREAT[poster.threatLevel].skulls)}
           </span>

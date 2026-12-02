@@ -178,7 +178,7 @@ export function PosterDetailPage() {
           <div className="card p-6">
             <div className="flex items-center justify-between">
               <h2 className="heading-western text-lg">Sightings ({p._count.sightings})</h2>
-              <Link to={`/sightings?posterId=${p.id}`} className="text-xs font-semibold text-gold-600 hover:underline">
+              <Link to={`/sightings?posterId=${p.id}`} className="text-xs font-semibold text-gold-700 hover:underline">
                 Manage →
               </Link>
             </div>

@@ -42,6 +42,7 @@ interface DashboardData {
 const C_REPORTED = '#b07a1f';
 const C_VERIFIED = '#1a6fa3';
 const INK = '#5c4630';
+const INK_STRONG = '#2b1d10'; // --color-ink, for series labels
 const GRID = 'rgb(92 70 48 / 0.15)';
 
 function ChartTooltip({ active, payload, label }: TooltipProps<number, string>) {
@@ -69,7 +70,7 @@ const endLabel =
     return (
       <g key={key}>
         <circle cx={p.cx} cy={p.cy} r={4} fill={p.stroke} stroke="#fbf6ea" strokeWidth={2} />
-        <text x={p.cx + 8} y={p.cy + dy + 4} fill={INK} fontSize={11}>
+        <text x={p.cx + 8} y={p.cy + dy + 4} fill={INK_STRONG} fontSize={12}>
           {name}
         </text>
       </g>
@@ -118,7 +119,7 @@ export function DashboardPage() {
         {/* Most wanted spotlight */}
         <div className="card-dark relative min-w-0 overflow-hidden p-5 sm:p-6 lg:col-span-2">
           <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-rust-500/20 blur-2xl" aria-hidden />
-          <div className="text-[11px] font-bold uppercase tracking-[0.3em] text-gold-400">★ Most Wanted ★</div>
+          <div className="text-xs font-bold uppercase tracking-[0.3em] text-gold-400">★ Most Wanted ★</div>
           {mostWanted ? (
             <Link to={`/posters/${mostWanted.id}`} className="group mt-4 flex gap-4 sm:gap-5">
               <div className="h-28 w-20 shrink-0 overflow-hidden rounded border-2 border-gold-500/60 shadow-lg sm:h-36 sm:w-28">
@@ -150,7 +151,7 @@ export function DashboardPage() {
         <div className="card min-w-0 p-6 lg:col-span-3">
           <div className="flex items-center justify-between">
             <h2 className="heading-western text-lg">Top 5 Most Wanted</h2>
-            <Link to="/posters?sort=bounty" className="text-xs font-semibold text-gold-600 hover:underline">
+            <Link to="/posters?sort=bounty" className="text-xs font-semibold text-gold-700 hover:underline">
               All posters →
             </Link>
           </div>
@@ -160,7 +161,7 @@ export function DashboardPage() {
               return (
                 <li key={p.id}>
                   <Link to={`/posters/${p.id}`} className="group flex items-center gap-3 rounded-lg p-2 transition hover:bg-parchment-200/70">
-                    <span className="heading-western w-6 text-center text-lg text-gold-600">{i + 1}</span>
+                    <span className="heading-western w-6 text-center text-lg text-gold-700">{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate font-semibold text-ink group-hover:text-rust-600">“{p.alias}”</span>
@@ -185,7 +186,7 @@ export function DashboardPage() {
         <figure className="card min-w-0 p-6 lg:col-span-3">
           <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="heading-western text-lg">Sightings, last 14 days</h2>
-            <div className="flex items-center gap-4 text-xs text-ink-soft" aria-label="Legend">
+            <div className="flex items-center gap-4 text-xs text-ink" aria-label="Legend">
               <span className="flex items-center gap-1.5">
                 <span className="h-0.5 w-4 rounded" style={{ background: C_REPORTED }} /> Reported
               </span>
@@ -260,7 +261,7 @@ export function DashboardPage() {
         <div className="card min-w-0 p-6 lg:col-span-3">
           <div className="flex items-center justify-between">
             <h2 className="heading-western text-lg">Latest sightings</h2>
-            <Link to="/sightings" className="text-xs font-semibold text-gold-600 hover:underline">
+            <Link to="/sightings" className="text-xs font-semibold text-gold-700 hover:underline">
               View all →
             </Link>
           </div>
@@ -290,7 +291,7 @@ export function DashboardPage() {
         <div className="card min-w-0 p-6 lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="heading-western text-lg">Activity feed</h2>
-            <Link to="/activity" className="text-xs font-semibold text-gold-600 hover:underline">
+            <Link to="/activity" className="text-xs font-semibold text-gold-700 hover:underline">
               Full log →
             </Link>
           </div>

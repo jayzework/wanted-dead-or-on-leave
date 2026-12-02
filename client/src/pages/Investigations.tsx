@@ -6,6 +6,7 @@ import { InvestigationForm } from '../components/InvestigationForm';
 import { Avatar, ErrorState, Loading, PageHeader } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { INVESTIGATION, timeAgo } from '../lib/format';
+import { PAGE_SIZE, POINTS } from '../lib/constants';
 import { useApi, useDebounced } from '../lib/useApi';
 
 const COLUMNS: InvestigationStatus[] = ['OPEN', 'UNDER_INVESTIGATION', 'SOLVED', 'CLOSED'];
@@ -20,7 +21,7 @@ export function InvestigationsPage() {
 
   const people = useApi(() => api.get<{ users: PublicUser[] }>('/users/directory'), []);
   const { data, error, loading, reload } = useApi(
-    () => api.get<Paged<Investigation>>('/investigations', { pageSize: 100, search: q, investigatorId }),
+    () => api.get<Paged<Investigation>>('/investigations', { pageSize: PAGE_SIZE.INVESTIGATIONS, search: q, investigatorId }),
     [q, investigatorId],
   );
 
@@ -28,7 +29,7 @@ export function InvestigationsPage() {
     <div className="animate-fade-in">
       <PageHeader
         title="Investigation Board"
-        subtitle="Case files, red string and strong coffee. Solving a case pays 100 points."
+        subtitle={`Case files, red string and strong coffee. Solving a case pays ${POINTS.INVESTIGATION_SOLVED} points.`}
         actions={
           <button className="btn-primary" onClick={() => setCreating(true)}>
             🗂️ Open investigation

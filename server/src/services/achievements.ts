@@ -1,6 +1,7 @@
 import type { Tx } from '../lib/prisma.js';
 import { logActivity } from './activity.js';
 import { statsForUsers, type UserStats } from './stats.js';
+import { ACHIEVEMENT_THRESHOLDS as T } from '../constants.js';
 
 export interface AchievementDef {
   code: string;
@@ -21,16 +22,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     code: 'MOST_WANTED_CREATOR',
     name: 'Most Wanted Creator',
-    description: 'Pinned 2 or more wanted posters to the board.',
+    description: `Pinned ${T.MOST_WANTED_CREATOR_POSTERS} or more wanted posters to the board.`,
     icon: '📜',
-    earned: (s) => s.postersCreated >= 2,
+    earned: (s) => s.postersCreated >= T.MOST_WANTED_CREATOR_POSTERS,
   },
   {
     code: 'PROFESSIONAL_SNITCH',
     name: 'Professional Snitch',
-    description: 'Had 2 or more sightings verified by the sheriff.',
+    description: `Had ${T.PROFESSIONAL_SNITCH_SIGHTINGS} or more sightings verified by the sheriff.`,
     icon: '👀',
-    earned: (s) => s.verifiedSightings >= 2,
+    earned: (s) => s.verifiedSightings >= T.PROFESSIONAL_SNITCH_SIGHTINGS,
   },
   {
     code: 'BOUNTY_HUNTER',
@@ -49,9 +50,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     code: 'SHERIFF_SUPREME',
     name: 'Sheriff Supreme',
-    description: 'Amassed 250 or more bounty points.',
+    description: `Amassed ${T.SHERIFF_SUPREME_POINTS} or more bounty points.`,
     icon: '⭐',
-    earned: (s) => s.points >= 250,
+    earned: (s) => s.points >= T.SHERIFF_SUPREME_POINTS,
   },
 ];
 

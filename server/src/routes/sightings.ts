@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { FUTURE_SKEW_MS } from '../constants.js';
 import {
   badRequest,
   forbidden,
@@ -21,7 +22,7 @@ import { awardBounty, revokeBounty } from '../services/bounty.js';
 
 export const sightingsRouter = Router();
 
-const notInFuture = (d: Date) => d.getTime() <= Date.now() + 5 * 60 * 1000;
+const notInFuture = (d: Date) => d.getTime() <= Date.now() + FUTURE_SKEW_MS;
 
 const createSchema = z.object({
   posterId: z.coerce.number().int().positive(),
@@ -140,7 +141,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
   res.json({ sighting });
 });
 
-/** Admin verification workflow. Verified sightings pay 20 points and refresh the poster's last-seen info. */
+/** Admin verification workflow. Verified sightings pay POINTS.SIGHTING_VERIFIED and refresh the poster's last-seen info. */
 sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
   const id = getId(req);
   const { status, note } = parse(reviewSchema, req.body);

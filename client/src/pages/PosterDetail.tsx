@@ -8,6 +8,7 @@ import { InvestigationForm } from '../components/InvestigationForm';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { POSTER_STATUS, fmtDateTime, fmtNumber, timeAgo } from '../lib/format';
+import { POINTS } from '../lib/constants';
 import { useApi } from '../lib/useApi';
 
 export function PosterDetailPage() {
@@ -31,7 +32,7 @@ export function PosterDetailPage() {
       status === 'CAPTURED' &&
       !(await confirm({
         title: 'Mark as captured?',
-        message: `Everyone with a verified sighting of “${p.alias}” will receive 50 bounty points.`,
+        message: `Everyone with a verified sighting of “${p.alias}” will receive ${POINTS.CAPTURE_INFO} bounty points.`,
         confirmLabel: '🚨 Captured!',
       }))
     )
@@ -54,7 +55,7 @@ export function PosterDetailPage() {
       message: (
         <>
           This permanently deletes the poster for <b>“{p.alias}”</b> along with its {p._count.sightings} sightings and {p._count.investigations}{' '}
-          investigations. The creator’s 10 poster points will be revoked.
+          investigations. The creator’s {POINTS.POSTER_CREATED} poster points will be revoked.
         </>
       ),
       confirmLabel: 'Tear it down',

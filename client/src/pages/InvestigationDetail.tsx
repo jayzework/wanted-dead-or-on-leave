@@ -7,6 +7,7 @@ import { Avatar, ErrorState, InvestigationBadge, Loading, PosterStatusBadge, Spi
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { INVESTIGATION, fmtDate, fmtDateTime, timeAgo } from '../lib/format';
+import { POINTS } from '../lib/constants';
 import { useApi } from '../lib/useApi';
 
 type Detail = { investigation: Investigation & { notes: InvestigationNote[] }; canManage: boolean };
@@ -35,13 +36,13 @@ export function InvestigationDetailPage() {
     if (status === inv.status) return;
     if (status === 'SOLVED') {
       const who = inv.investigator?.displayName ?? 'you';
-      const ok = await confirm({ title: 'Case solved?', message: `Marking this case solved awards 100 bounty points to ${who}.`, confirmLabel: '🔎 Case solved!' });
+      const ok = await confirm({ title: 'Case solved?', message: `Marking this case solved awards ${POINTS.INVESTIGATION_SOLVED} bounty points to ${who}.`, confirmLabel: '🔎 Case solved!' });
       if (!ok) return;
     }
     setStatusBusy(true);
     try {
       await api.patch(`/investigations/${inv.id}`, { status });
-      toast(status === 'SOLVED' ? 'Case cracked! 100 points awarded 💰' : `Status changed to ${INVESTIGATION[status].label}`);
+      toast(status === 'SOLVED' ? `Case cracked! ${POINTS.INVESTIGATION_SOLVED} points awarded 💰` : `Status changed to ${INVESTIGATION[status].label}`);
       reload();
     } catch (e) {
       toast(e instanceof ApiError ? e.message : 'Update failed', 'error');

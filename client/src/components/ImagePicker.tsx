@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { MAX_UPLOAD_MB as MAX_MB } from '../lib/constants';
 
-const MAX_MB = 3;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 interface Props {

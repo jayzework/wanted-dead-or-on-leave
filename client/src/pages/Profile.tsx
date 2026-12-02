@@ -9,6 +9,7 @@ import { Avatar, ErrorState, Field, Loading, Pagination, RoleBadge, Spinner, Sta
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { BOUNTY_REASON, fmtDate, fmtNumber, timeAgo } from '../lib/format';
+import { PAGE_SIZE } from '../lib/constants';
 import { useApi } from '../lib/useApi';
 
 interface ProfileData {
@@ -31,7 +32,7 @@ export function ProfilePage() {
 
   const { data, error, loading, reload } = useApi(() => api.get<ProfileData>(`/users/${userId}`), [userId]);
   const catalog = useApi(() => api.get<{ items: Achievement[] }>('/achievements'), []);
-  const activity = useApi(() => api.get<Paged<ActivityLog>>(`/users/${userId}/activity`, { page: actPage, pageSize: 15 }), [userId, actPage]);
+  const activity = useApi(() => api.get<Paged<ActivityLog>>(`/users/${userId}/activity`, { page: actPage, pageSize: PAGE_SIZE.PROFILE_ACTIVITY }), [userId, actPage]);
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;

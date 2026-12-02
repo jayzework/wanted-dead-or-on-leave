@@ -5,6 +5,14 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { Spinner } from '../components/ui';
 
+/** Purely decorative sample posters scattered behind the login card (bounties are made up). */
+const DECORATIVE_POSTERS = [
+  { pos: 'left-[6%] top-[12%] -rotate-6', bounty: 500 },
+  { pos: 'right-[8%] top-[18%] rotate-3', bounty: 350 },
+  { pos: 'left-[12%] bottom-[10%] rotate-2', bounty: 600 },
+  { pos: 'right-[14%] bottom-[8%] -rotate-3', bounty: 250 },
+];
+
 export function LoginPage() {
   const { user, login } = useAuth();
   const { toast } = useUi();
@@ -36,16 +44,11 @@ export function LoginPage() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
       {/* scattered decorative posters */}
       <div className="pointer-events-none absolute inset-0 hidden opacity-20 md:block" aria-hidden>
-        {[
-          'left-[6%] top-[12%] -rotate-6',
-          'right-[8%] top-[18%] rotate-3',
-          'left-[12%] bottom-[10%] rotate-2',
-          'right-[14%] bottom-[8%] -rotate-3',
-        ].map((pos, i) => (
+        {DECORATIVE_POSTERS.map(({ pos, bounty }, i) => (
           <div key={i} className={`paper absolute h-56 w-44 rounded-sm border-4 border-double border-saddle-600 p-4 text-center ${pos}`}>
             <div className="heading-western text-3xl text-saddle-800">WANTED</div>
             <div className="mx-auto mt-3 h-24 w-28 bg-parchment-300" />
-            <div className="heading-western mt-3 text-rust-600">{[500, 350, 600, 250][i]} pts</div>
+            <div className="heading-western mt-3 text-rust-600">{bounty} pts</div>
           </div>
         ))}
       </div>

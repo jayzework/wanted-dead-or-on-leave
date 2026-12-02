@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { BCRYPT_ROUNDS } from '../constants.js';
 import {
   badRequest,
   forbidden,
@@ -97,7 +98,7 @@ usersRouter.post('/me/password', async (req, res) => {
   if (!(await bcrypt.compare(currentPassword, me.passwordHash))) throw badRequest('Current password is incorrect');
   await prisma.user.update({
     where: { id: me.id },
-    data: { passwordHash: await bcrypt.hash(newPassword, 12) },
+    data: { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
   });
   res.json({ ok: true });
 });
@@ -190,7 +191,7 @@ usersRouter.post('/', requireRole('ADMIN'), async (req, res) => {
         displayName: data.displayName,
         role: data.role,
         bio: data.bio,
-        passwordHash: await bcrypt.hash(data.password, 12),
+        passwordHash: await bcrypt.hash(data.password, BCRYPT_ROUNDS),
       },
       select: userSelect,
     });
@@ -225,7 +226,7 @@ usersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   const user = await prisma.$transaction(async (tx) => {
     const u = await tx.user.update({
       where: { id },
-      data: { ...rest, ...(newPassword ? { passwordHash: await bcrypt.hash(newPassword, 12) } : {}) },
+      data: { ...rest, ...(newPassword ? { passwordHash: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) } : {}) },
       select: userSelect,
     });
     const action =

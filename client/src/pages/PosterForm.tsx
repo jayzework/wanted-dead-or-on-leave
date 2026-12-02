@@ -7,6 +7,7 @@ import { ErrorState, Field, Loading, PageHeader, Spinner } from '../components/u
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { POSTER_STATUS, THREAT, fromLocalInput, toLocalInput } from '../lib/format';
+import { POINTS } from '../lib/constants';
 
 interface FormState {
   targetName: string;
@@ -124,7 +125,7 @@ export function PosterFormPage() {
       const { poster } = editing
         ? await api.patch<{ poster: { id: number } }>(`/posters/${id}`, fd)
         : await api.post<{ poster: { id: number } }>('/posters', fd);
-      toast(editing ? 'Poster updated' : 'Poster nailed to the board! +10 bounty points 💰');
+      toast(editing ? 'Poster updated' : `Poster nailed to the board! +${POINTS.POSTER_CREATED} bounty points 💰`);
       navigate(`/posters/${poster.id}`);
     } catch (err) {
       if (err instanceof ApiError) {

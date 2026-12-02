@@ -15,11 +15,11 @@ export interface UserStats {
  * counts can never drift apart. Optionally restricted to a time window.
  */
 export async function statsForUsers(
-  tx: Tx,
+  db: Tx,
   userIds?: number[],
   range?: { from: Date; to: Date },
 ): Promise<UserStats[]> {
-  const rows = await tx.bountyTransaction.groupBy({
+  const rows = await db.bountyTransaction.groupBy({
     by: ['userId', 'reason'],
     where: {
       ...(userIds ? { userId: { in: userIds } } : {}),

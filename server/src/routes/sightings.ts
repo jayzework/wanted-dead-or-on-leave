@@ -41,7 +41,7 @@ const reviewSchema = z.object({
   note: optionalString(280),
 });
 
-const include = {
+const sightingInclude = {
   poster: { select: { id: true, alias: true, targetName: true, photoUrl: true, status: true } },
   reporter: { select: publicUserSelect },
   reviewedBy: { select: publicUserSelect },
@@ -72,7 +72,12 @@ sightingsRouter.get('/', async (req, res) => {
       : {}),
   };
   const [items, total, counts] = await Promise.all([
-    prisma.sighting.findMany({ where, include, orderBy: { createdAt: 'desc' }, ...paginate(q.page, q.pageSize) }),
+    prisma.sighting.findMany({
+      where,
+      include: sightingInclude,
+      orderBy: { createdAt: 'desc' },
+      ...paginate(q.page, q.pageSize),
+    }),
     prisma.sighting.count({ where }),
     prisma.sighting.groupBy({ by: ['status'], _count: { _all: true } }),
   ]);
@@ -81,7 +86,7 @@ sightingsRouter.get('/', async (req, res) => {
 });
 
 sightingsRouter.get('/:id', async (req, res) => {
-  const sighting = await prisma.sighting.findUnique({ where: { id: getId(req) }, include });
+  const sighting = await prisma.sighting.findUnique({ where: { id: getId(req) }, include: sightingInclude });
   if (!sighting) throw notFound('Sighting');
   res.json({ sighting });
 });
@@ -96,7 +101,7 @@ sightingsRouter.post('/', imageUpload('photo'), async (req, res) => {
   const sighting = await prisma.$transaction(async (tx) => {
     const s = await tx.sighting.create({
       data: { ...data, photoUrl: publicUrlFor(req.file), reporterId: me.id },
-      include,
+      include: sightingInclude,
     });
     await logActivity(tx, {
       actorId: me.id,
@@ -125,7 +130,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     const s = await tx.sighting.update({
       where: { id },
       data: { ...data, ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}) },
-      include,
+      include: sightingInclude,
     });
     await logActivity(tx, {
       actorId: me.id,
@@ -155,7 +160,7 @@ sightingsRouter.post('/:id/review', requireRole('ADMIN'), async (req, res) => {
     const s = await tx.sighting.update({
       where: { id },
       data: { status, reviewNote: note ?? null, reviewedById: me.id, reviewedAt: new Date() },
-      include,
+      include: sightingInclude,
     });
     if (status === existing.status) return s;
 

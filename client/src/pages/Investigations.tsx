@@ -77,7 +77,7 @@ export function InvestigationsPage() {
                       className={`paper group relative block animate-fade-in rounded-md border border-parchment-400 p-4 shadow-md transition hover:-translate-y-0.5 hover:shadow-xl ${i % 2 ? 'rotate-[0.4deg]' : '-rotate-[0.4deg]'}`}
                     >
                       <span className="absolute -top-2 right-4 h-5 w-3 rounded-sm bg-rust-500/80 shadow" aria-hidden />
-                      <div className="font-type text-[10px] uppercase tracking-widest text-ink-soft">Case #{String(inv.id).padStart(3, '0')}</div>
+                      <div className="font-type text-xs uppercase tracking-widest text-ink-soft">Case #{String(inv.id).padStart(3, '0')}</div>
                       <h3 className="mt-1 font-semibold leading-snug text-ink group-hover:text-rust-600">{inv.title}</h3>
                       <div className="mt-1 text-xs text-rust-600">Re: “{inv.poster?.alias}”</div>
                       <p className="mt-2 line-clamp-2 text-xs text-ink-soft">{inv.description}</p>

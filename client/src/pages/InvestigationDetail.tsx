@@ -140,7 +140,7 @@ export function InvestigationDetailPage() {
                     <div className={`min-w-0 flex-1 rounded-lg border p-3 ${n.isEvidence ? 'border-rust-500/40 bg-rust-500/5' : 'border-parchment-400 bg-parchment-50/70'}`}>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-semibold text-ink">{n.author.displayName}</span>
-                        {n.isEvidence && <span className="rounded bg-rust-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-parchment-50">Evidence</span>}
+                        {n.isEvidence && <span className="rounded bg-rust-600 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-parchment-50">Evidence</span>}
                         <time className="text-ink-soft" title={fmtDateTime(n.createdAt)}>
                           {timeAgo(n.createdAt)}
                         </time>

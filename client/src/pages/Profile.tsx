@@ -93,7 +93,7 @@ export function ProfilePage() {
                 <div>
                   <div className="text-sm font-semibold">{a.name}</div>
                   <div className="text-xs text-ink-soft">{a.description}</div>
-                  {got && <div className="mt-0.5 text-[11px] font-semibold text-gold-600">Unlocked {timeAgo(got.awardedAt)}</div>}
+                  {got && <div className="mt-0.5 text-xs font-semibold text-gold-700">Unlocked {timeAgo(got.awardedAt)}</div>}
                 </div>
               </li>
             );

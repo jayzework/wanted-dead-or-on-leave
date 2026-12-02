@@ -47,7 +47,7 @@ export function SuspectSketch({ name, className = '', caption = true }: { name: 
         <path d="M26 24h48l-6-10H32z M20 26h60" stroke="currentColor" strokeWidth="5" strokeLinecap="round" fill="currentColor" />
       </svg>
       {caption && (
-        <span className="absolute bottom-2 font-type text-[10px] uppercase tracking-widest text-ink-soft/70">
+        <span className="absolute bottom-2 font-type text-xs uppercase tracking-wider text-ink-soft">
           {initials(name)} · no photo on file
         </span>
       )}
@@ -58,7 +58,7 @@ export function SuspectSketch({ name, className = '', caption = true }: { name: 
 // ---------- Badges ----------
 export function PosterStatusBadge({ status }: { status: PosterStatus }) {
   const s = POSTER_STATUS[status];
-  return <span className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${s.cls}`}>{s.label}</span>;
+  return <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-bold uppercase tracking-wider ${s.cls}`}>{s.label}</span>;
 }
 
 export function ThreatMeter({ level, dark = false }: { level: ThreatLevel; dark?: boolean }) {
@@ -78,7 +78,7 @@ export function ThreatMeter({ level, dark = false }: { level: ThreatLevel; dark?
 export function VerificationBadge({ status }: { status: VerificationStatus }) {
   const v = VERIFICATION[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${v.cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${v.cls}`}>
       <span aria-hidden>{v.icon}</span>
       {v.label}
     </span>
@@ -88,7 +88,7 @@ export function VerificationBadge({ status }: { status: VerificationStatus }) {
 export function InvestigationBadge({ status }: { status: InvestigationStatus }) {
   const v = INVESTIGATION[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${v.cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${v.cls}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${v.dot}`} aria-hidden />
       {v.label}
     </span>
@@ -97,11 +97,11 @@ export function InvestigationBadge({ status }: { status: InvestigationStatus }) 
 
 export function RoleBadge({ role }: { role: 'ADMIN' | 'MEMBER' }) {
   return role === 'ADMIN' ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-gold-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-saddle-950">
+    <span className="inline-flex items-center gap-1 rounded-full bg-gold-500 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-saddle-950">
       ★ Sheriff
     </span>
   ) : (
-    <span className="inline-flex items-center rounded-full bg-parchment-300 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-soft">
+    <span className="inline-flex items-center rounded-full bg-parchment-300 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-ink-soft">
       Deputy
     </span>
   );
@@ -241,7 +241,7 @@ export function StatCard({
       <span className={`absolute inset-y-0 left-0 w-1.5 ${bar}`} aria-hidden />
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{label}</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">{label}</div>
           <div className="heading-western mt-1 text-3xl text-ink">{value}</div>
         </div>
         <span className="text-2xl" aria-hidden>

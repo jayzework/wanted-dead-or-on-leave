@@ -23,9 +23,11 @@
   --color-gold-400: #d6aa4f;
   --color-gold-500: #b8892f;
   --color-gold-600: #946b1f;
+  --color-gold-700: #6f5012;
 
   --color-ink: #2b1d10;
   --color-ink-soft: #5c4630;
+  --color-rust-300: #e0937a;
   --color-rust-500: #b54a2c;
   --color-rust-600: #943a20;
   --color-sage-600: #4d6b3a;
@@ -78,26 +80,26 @@
 }
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition
-    disabled:cursor-not-allowed disabled:opacity-50 active:translate-y-px;
+    disabled:cursor-not-allowed disabled:shadow-none active:translate-y-px;
 }
-@utility btn-primary { @apply btn bg-gold-500 text-saddle-950 shadow-sm hover:bg-gold-400; }
-@utility btn-secondary { @apply btn border border-saddle-600 bg-saddle-800 text-parchment-100 hover:bg-saddle-700; }
-@utility btn-ghost { @apply btn text-ink-soft hover:bg-parchment-200; }
-@utility btn-danger { @apply btn bg-rust-600 text-parchment-50 hover:bg-rust-500; }
+@utility btn-primary { @apply btn bg-gold-500 text-saddle-950 shadow-sm hover:bg-gold-400 disabled:bg-parchment-300 disabled:text-ink-soft; }
+@utility btn-secondary { @apply btn border border-saddle-600 bg-saddle-800 text-parchment-100 hover:bg-saddle-700 disabled:border-saddle-700 disabled:bg-saddle-850 disabled:text-parchment-300; }
+@utility btn-ghost { @apply btn text-ink-soft hover:bg-parchment-200 disabled:bg-transparent disabled:text-ink-soft/85; }
+@utility btn-danger { @apply btn bg-rust-600 text-parchment-50 hover:bg-rust-500 disabled:bg-parchment-300 disabled:text-ink-soft; }
 @utility btn-sm { @apply px-3 py-1.5 text-xs; }
 
 @utility label { @apply mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-soft; }
 @utility input {
-  @apply w-full rounded-lg border border-parchment-400 bg-parchment-50 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/60
+  @apply w-full rounded-lg border border-parchment-400 bg-parchment-50 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/85
     transition focus:border-gold-500 focus:ring-2 focus:ring-gold-400/40 focus:outline-none;
 }
 @utility input-dark {
-  @apply w-full rounded-lg border border-saddle-600 bg-saddle-800 px-3 py-2 text-sm text-parchment-100 placeholder:text-parchment-300/50
+  @apply w-full rounded-lg border border-saddle-600 bg-saddle-800 px-3 py-2 text-sm text-parchment-100 placeholder:text-parchment-300
     transition focus:border-gold-400 focus:ring-2 focus:ring-gold-400/30 focus:outline-none;
 }
 @utility field-error { @apply mt-1 text-xs font-medium text-rust-600; }
 @utility heading-western { @apply font-western tracking-wide; }
-@utility table-head { @apply px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-ink-soft; }
+@utility table-head { @apply px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-ink-soft; }
 @utility table-cell { @apply px-4 py-3 align-middle; }
 
 

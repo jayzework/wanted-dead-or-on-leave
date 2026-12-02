@@ -105,15 +105,15 @@ export function SightingsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist">
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter sightings">
         {TABS.map((t) => {
           const n = t.key ? counts[t.key] ?? 0 : totalAll;
           const active = status === t.key;
           return (
             <button
               key={t.key || 'all'}
-              role="tab"
-              aria-selected={active}
+              type="button"
+              aria-pressed={active}
               onClick={() => update({ status: t.key })}
               className={`btn btn-sm rounded-full ${active ? 'bg-gold-500 text-saddle-950' : 'bg-saddle-800 text-parchment-200 hover:bg-saddle-700'}`}
             >

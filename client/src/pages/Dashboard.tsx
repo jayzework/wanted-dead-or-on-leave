@@ -93,6 +93,7 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-in space-y-8">
       <PageHeader
+        documentTitle="Dashboard"
         title={`Howdy, ${user?.displayName.split(' ')[0].replace(/[“”]/g, '')}`}
         subtitle="Here’s what’s been happening around the office."
         actions={

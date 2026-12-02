@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InvestigationStatus, PosterStatus, PublicUser, ThreatLevel, VerificationStatus } from '../api/types';
 import { INVESTIGATION, POSTER_STATUS, THREAT, VERIFICATION, initials } from '../lib/format';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 // ---------- Avatar ----------
 const AVATAR_TONES = ['bg-gold-500', 'bg-rust-500', 'bg-sage-600', 'bg-saddle-500', 'bg-gold-600', 'bg-saddle-600'];
@@ -154,7 +155,19 @@ export function EmptyState({ icon = '🌵', title, children }: { icon?: string; 
 }
 
 // ---------- Layout bits ----------
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  documentTitle,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  /** Overrides the browser tab title when the visible heading isn't a good page name. */
+  documentTitle?: string;
+}) {
+  useDocumentTitle(documentTitle ?? title);
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>

@@ -67,7 +67,7 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={editing ? `Edit ${editing.displayName}` : 'Deputize a new user'}>
+    <Modal open={open} onClose={onClose} title={editing ? `Edit ${editing.displayName}` : 'Register Deputy'}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username *" error={errors.username}>
@@ -97,7 +97,7 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
             Cancel
           </button>
           <button className="btn-primary" disabled={saving}>
-            {saving && <Spinner />} {editing ? 'Save changes' : '⭐ Create user'}
+            {saving && <Spinner />} {editing ? 'Save changes' : '⭐ Register deputy'}
           </button>
         </div>
       </form>
@@ -146,7 +146,7 @@ export function UsersPage() {
         subtitle="Deputize, promote, and (regretfully) deactivate."
         actions={
           <Link to="/users/new" className="btn-primary">
-            ⭐ Register user
+            ⭐ Register deputy
           </Link>
         }
       />

@@ -59,6 +59,8 @@
       repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 2px, transparent 2px 9px);
   }
   :focus-visible { @apply outline-2 outline-offset-2 outline-gold-400; }
+  /* Programmatic focus targets (route-change h1 / #main) aren't interactive; no focus ring. */
+  [tabindex='-1']:focus { outline: none; }
   ::selection { @apply bg-gold-400 text-ink; }
 }
 

@@ -86,7 +86,7 @@ export function RegisterPage() {
 
   return (
     <div className="animate-fade-in">
-      <PageHeader title="Register a New Deputy" subtitle="Only sheriffs can issue badges. Fill in the recruit’s details below." />
+      <PageHeader title="Register Deputy" subtitle="Only sheriffs can issue badges. Fill in the recruit’s details below." />
 
       <form onSubmit={submit} className="card mx-auto max-w-3xl space-y-6 p-6 sm:p-8" noValidate>
         <section className="space-y-4">

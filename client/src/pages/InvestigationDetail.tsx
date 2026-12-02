@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { INVESTIGATION, fmtDate, fmtDateTime, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 type Detail = { investigation: Investigation & { notes: InvestigationNote[] }; canManage: boolean };
 
@@ -24,6 +25,7 @@ export function InvestigationDetailPage() {
   const [posting, setPosting] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const { data, error, loading, reload } = useApi(() => api.get<Detail>(`/investigations/${id}`), [id]);
+  useDocumentTitle(data?.investigation.title ?? 'Investigation');
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;

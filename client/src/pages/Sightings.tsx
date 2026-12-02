@@ -126,7 +126,7 @@ export function SightingsPage() {
           <input className="input-dark sm:w-64" placeholder="Search location, alias, details…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search sightings" />
           <label className="flex items-center gap-2 rounded-lg border border-saddle-600 bg-saddle-800 px-3 py-2 text-sm text-parchment-200">
             <input type="checkbox" className="accent-gold-500" checked={mine} onChange={(e) => update({ mine: e.target.checked ? '1' : '' })} />
-            Mine
+            My sightings
           </label>
         </div>
       </div>

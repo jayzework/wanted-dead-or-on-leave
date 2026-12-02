@@ -206,11 +206,11 @@ export function UsersPage() {
                       <td className="table-cell">
                         {u.isActive ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sage-600">
-                            <span className="h-2 w-2 rounded-full bg-sage-600" /> Active
+                            <span className="h-2 w-2 rounded-full bg-sage-600" aria-hidden /> Active
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rust-600">
-                            <span className="h-2 w-2 rounded-full bg-rust-600" /> Deactivated
+                            <span className="h-2 w-2 rounded-full bg-rust-600" aria-hidden /> Deactivated
                           </span>
                         )}
                       </td>

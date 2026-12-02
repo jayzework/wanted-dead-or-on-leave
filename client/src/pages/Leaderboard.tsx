@@ -89,7 +89,9 @@ export function LeaderboardPage() {
                 const r = top3[place - 1];
                 return (
                   <div key={place} className="flex animate-fade-in flex-col items-center text-center" style={{ animationDelay: `${place * 120}ms` }}>
-                    <div className="text-3xl">{medal}</div>
+                    <div className="text-3xl" role="img" aria-label={`Place ${place}`}>
+                      {medal}
+                    </div>
                     <div className={`mt-1 rounded-full ring-4 ${ring}`}>
                       <Avatar user={r.user} size={place === 1 ? 76 : 60} ring={false} />
                     </div>
@@ -113,9 +115,15 @@ export function LeaderboardPage() {
                     <th className="table-head w-16">Rank</th>
                     <th className="table-head">Deputy</th>
                     <th className="table-head text-right">Points</th>
-                    <th className="table-head text-right" title="Verified sightings">👀 Sightings</th>
-                    <th className="table-head text-right" title="Solved investigations">🔎 Solved</th>
-                    <th className="table-head text-right" title="Captures contributed to">🎯 Captures</th>
+                    <th className="table-head text-right">
+                      <span aria-hidden>👀</span> <span className="sr-only">Verified </span>Sightings
+                    </th>
+                    <th className="table-head text-right">
+                      <span aria-hidden>🔎</span> Solved<span className="sr-only"> investigations</span>
+                    </th>
+                    <th className="table-head text-right">
+                      <span aria-hidden>🎯</span> Captures<span className="sr-only"> contributed to</span>
+                    </th>
                     <th className="table-head">Badges</th>
                   </tr>
                 </thead>
@@ -154,13 +162,27 @@ export function LeaderboardPage() {
                         <td className="table-cell text-right tabular-nums">{r.solvedInvestigations}</td>
                         <td className="table-cell text-right tabular-nums">{r.captures}</td>
                         <td className="table-cell">
-                          <div className="flex gap-1">
+                          <ul className="flex gap-1" aria-label={`Badges earned by ${r.user.displayName}`}>
                             {r.achievements.map((a) => (
-                              <span key={a.code} title={a.name} className="flex h-7 w-7 items-center justify-center rounded-full border border-parchment-400 bg-parchment-50 text-sm">
-                                {a.icon}
-                              </span>
+                              <li key={a.code} className="group/badge relative">
+                                {/* Focusable so the name is revealed on keyboard focus / touch, not just mouse hover. */}
+                                <span
+                                  role="img"
+                                  aria-label={a.name}
+                                  tabIndex={0}
+                                  className="flex h-7 w-7 items-center justify-center rounded-full border border-parchment-400 bg-parchment-50 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+                                >
+                                  {a.icon}
+                                </span>
+                                <span
+                                  aria-hidden
+                                  className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-saddle-900 px-2 py-0.5 text-[11px] font-semibold text-parchment-50 opacity-0 shadow transition-opacity group-hover/badge:opacity-100 group-focus-within/badge:opacity-100"
+                                >
+                                  {a.name}
+                                </span>
+                              </li>
                             ))}
-                          </div>
+                          </ul>
                         </td>
                       </tr>
                     );
@@ -178,7 +200,9 @@ export function LeaderboardPage() {
                   (Object.keys(data.rules) as BountyReason[]).map((k) => (
                     <li key={k} className="flex items-center justify-between gap-3 rounded-lg border border-parchment-400 bg-parchment-50/60 px-4 py-2.5">
                       <span className="flex items-center gap-3">
-                        <span className="text-xl">{BOUNTY_REASON[k].icon}</span>
+                        <span className="text-xl" aria-hidden>
+                          {BOUNTY_REASON[k].icon}
+                        </span>
                         <span className="text-sm">{BOUNTY_REASON[k].label}</span>
                       </span>
                       <span className="heading-western text-lg text-rust-600">+{data.rules[k]}</span>
@@ -192,7 +216,9 @@ export function LeaderboardPage() {
               <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                 {catalog.data?.items.map((a) => (
                   <li key={a.id} className="flex items-start gap-3 rounded-lg border border-parchment-400 bg-parchment-50/60 p-3">
-                    <span className="text-2xl">{a.icon}</span>
+                    <span className="text-2xl" aria-hidden>
+                      {a.icon}
+                    </span>
                     <div>
                       <div className="text-sm font-semibold">{a.name}</div>
                       <div className="text-xs text-ink-soft">{a.description}</div>

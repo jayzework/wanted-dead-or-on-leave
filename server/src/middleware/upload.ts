@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { config } from '../config.js';
 import { HttpError } from '../lib/http.js';
+import { stripImageMetadata } from '../lib/stripMetadata.js';
 
 export const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
 
@@ -66,6 +67,16 @@ export function imageUpload(field: string) {
             await fs.unlink(req.file.path).catch(() => {});
             return next(new HttpError(400, 'Uploaded file is not a valid image'));
           }
+          // Remove EXIF/XMP/text metadata (GPS location, device details) before the file is ever served.
+          let cleaned: Buffer;
+          try {
+            cleaned = stripImageMetadata(await fs.readFile(req.file.path));
+          } catch {
+            await fs.unlink(req.file.path).catch(() => {});
+            return next(new HttpError(400, 'Uploaded file is not a valid image'));
+          }
+          await fs.writeFile(req.file.path, cleaned);
+          req.file.size = cleaned.length;
         } catch (e) {
           return next(e);
         }

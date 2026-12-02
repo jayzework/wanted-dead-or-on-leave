@@ -152,9 +152,86 @@ describe('posters, sightings & the bounty ledger', () => {
     fd.append('photo', new Blob([png], { type: 'image/png' }), 'dot.png');
     const r = await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
     assert.equal(r.status, 200);
-    const img = await fetch(base + r.body.poster.photoUrl);
+    const img = await fetch(base + r.body.poster.photoUrl, { headers: { cookie: mei.cookie } });
     assert.equal(img.status, 200);
     assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(img.headers.get('cache-control') ?? '', /\bprivate\b/);
+    assert.doesNotMatch(img.headers.get('cache-control') ?? '', /\bpublic\b/);
+  });
+
+  test('uploaded images require an active session', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const fd = new FormData();
+    fd.append('photo', new Blob([png], { type: 'image/png' }), 'dot.png');
+    const r = await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
+    assert.equal(r.status, 200);
+    const url = base + r.body.poster.photoUrl;
+    assert.equal((await fetch(url)).status, 401);
+    assert.equal((await fetch(url, { headers: { cookie: 'wanted_session=forged.token.value' } })).status, 401);
+    assert.equal((await fetch(url, { headers: { cookie: john.cookie } })).status, 200);
+  });
+
+  test('EXIF/XMP/text metadata is stripped from uploads, orientation is kept', async () => {
+    // A JPEG with an EXIF block (Orientation=6 plus a "GPS" marker string), an XMP block and a comment.
+    const tiff = Buffer.alloc(26 + 16);
+    tiff.write('II', 0, 'latin1');
+    tiff.writeUInt16LE(42, 2);
+    tiff.writeUInt32LE(8, 4);
+    tiff.writeUInt16LE(1, 8);
+    tiff.writeUInt16LE(0x0112, 10);
+    tiff.writeUInt16LE(3, 12);
+    tiff.writeUInt32LE(1, 14);
+    tiff.writeUInt16LE(6, 18);
+    tiff.writeUInt32LE(0, 22);
+    tiff.write('SECRET-GPS-51.5N', 26, 'latin1');
+    const seg = (marker: number, payload: Buffer) => {
+      const h = Buffer.from([0xff, marker, 0, 0]);
+      h.writeUInt16BE(payload.length + 2, 2);
+      return Buffer.concat([h, payload]);
+    };
+    const jpeg = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      seg(0xe0, Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'latin1')),
+      seg(0xe1, Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff])),
+      seg(0xe1, Buffer.from('http://ns.adobe.com/xap/1.0/\0<x:xmpmeta>SECRET-XMP</x:xmpmeta>', 'latin1')),
+      seg(0xfe, Buffer.from('SECRET-COMMENT', 'latin1')),
+      seg(0xdb, Buffer.alloc(65)),
+      seg(0xda, Buffer.from([1, 1, 0, 0, 0x3f, 0])),
+      Buffer.from([0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0xd9]),
+    ]);
+    const fd = new FormData();
+    fd.append('photo', new Blob([jpeg], { type: 'image/jpeg' }), 'phone.jpg');
+    const r = await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd });
+    assert.equal(r.status, 200);
+    const served = Buffer.from(await (await fetch(base + r.body.poster.photoUrl, { headers: { cookie: john.cookie } })).arrayBuffer());
+    const text = served.toString('latin1');
+    assert.ok(!text.includes('SECRET'), 'metadata should be removed');
+    assert.ok(text.includes('JFIF'), 'JFIF header is kept');
+    assert.ok(text.includes('Exif\0\0'), 'a minimal EXIF block carries the orientation');
+    assert.ok(served.subarray(-7).equals(Buffer.from([0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0xd9])), 'image data untouched');
+    const exifAt = served.indexOf('Exif\0\0', 0, 'latin1');
+    assert.equal(served.readUInt16BE(exifAt + 6 + 18), 6, 'orientation preserved');
+
+    // A PNG with a tEXt chunk.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const textData = Buffer.from('Comment\0SECRET-PNG', 'latin1');
+    const chunk = Buffer.alloc(12 + textData.length);
+    chunk.writeUInt32BE(textData.length, 0);
+    chunk.write('tEXt', 4, 'latin1');
+    textData.copy(chunk, 8);
+    const withText = Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]);
+    const fd2 = new FormData();
+    fd2.append('photo', new Blob([withText], { type: 'image/png' }), 'dot.png');
+    const r2 = await call('PATCH', `/api/posters/${posterId}`, { cookie: john.cookie, form: fd2 });
+    assert.equal(r2.status, 200);
+    const served2 = Buffer.from(await (await fetch(base + r2.body.poster.photoUrl, { headers: { cookie: john.cookie } })).arrayBuffer());
+    assert.ok(served2.equals(png), 'PNG text chunk removed, image otherwise identical');
   });
 
   test('sightings in the future are rejected', async () => {

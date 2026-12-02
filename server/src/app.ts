@@ -32,14 +32,19 @@ export function createApp() {
   // A general ceiling on API traffic; auth has its own stricter limiter.
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: 'draft-7', legacyHeaders: false }));
 
-  // Uploaded images: served with a locked-down content type and no sniffing.
+  // Uploaded images: only for signed-in, active users (same-origin <img> requests carry
+  // the session cookie). Served with a locked-down content type and no sniffing, and
+  // never stored by shared caches.
   app.use(
     '/uploads',
+    requireAuth,
     express.static(UPLOAD_DIR, {
       fallthrough: false,
       index: false,
       dotfiles: 'deny',
+      cacheControl: false,
       setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'private, max-age=300');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Security-Policy', "default-src 'none'");
       },

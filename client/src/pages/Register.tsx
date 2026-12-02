@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
+import { ApiError, api, errorMessage } from '../api/client';
 import type { Role, User } from '../api/types';
 import { Field, PageHeader, Spinner } from '../components/ui';
 import { useUi } from '../context/UiContext';
+import { VALIDATION_MESSAGES, isValidEmail, isValidPassword, isValidUsername } from '../lib/validation';
 
 interface FormState {
   displayName: string;
@@ -22,9 +23,9 @@ type Errors = Partial<Record<keyof FormState, string>>;
 function validate(f: FormState): Errors {
   const e: Errors = {};
   if (!f.displayName.trim()) e.displayName = 'Display name is required';
-  if (!/^[a-z0-9_.-]{3,32}$/i.test(f.username)) e.username = '3–32 letters, numbers, dot, dash or underscore';
-  if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Enter a valid email address';
-  if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) e.password = 'At least 8 characters with a letter and a number';
+  if (!isValidUsername(f.username)) e.username = VALIDATION_MESSAGES.username;
+  if (!isValidEmail(f.email)) e.email = VALIDATION_MESSAGES.email;
+  if (!isValidPassword(f.password)) e.password = VALIDATION_MESSAGES.password;
   if (f.confirmPassword !== f.password) e.confirmPassword = 'Passwords do not match';
   return e;
 }
@@ -65,8 +66,7 @@ export function RegisterPage() {
 
     setSaving(true);
     try {
-      const { confirmPassword: _ignored, ...body } = form;
-      const { user } = await api.post<{ user: User }>('/users', { ...body, bio: body.bio || undefined });
+      const { user } = await api.post<{ user: User }>('/users', { ...form, confirmPassword: undefined, bio: form.bio || undefined });
       toast(`${user.displayName} has been deputized 🤠 Share their username and password with them.`);
       if (another) {
         setForm(EMPTY);
@@ -78,7 +78,7 @@ export function RegisterPage() {
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])) as Errors);
       }
-      toast(err instanceof ApiError ? err.message : 'Registration failed', 'error');
+      toast(errorMessage(err, 'Registration failed'), 'error');
     } finally {
       setSaving(false);
     }

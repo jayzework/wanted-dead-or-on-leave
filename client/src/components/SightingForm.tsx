@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError, api, toFormData } from '../api/client';
+import { ApiError, api, errorMessage, toFormData } from '../api/client';
 import type { PosterRef, Sighting } from '../api/types';
 import { useUi } from '../context/UiContext';
 import { fromLocalInput, toLocalInput } from '../lib/format';
@@ -69,7 +69,7 @@ export function SightingForm({ open, onClose, onSaved, presetPosterId, editing }
       if (err instanceof ApiError && err.fieldErrors) {
         setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
       }
-      toast(err instanceof ApiError ? err.message : 'Could not save sighting', 'error');
+      toast(errorMessage(err, 'Could not save sighting'), 'error');
     } finally {
       setSaving(false);
     }

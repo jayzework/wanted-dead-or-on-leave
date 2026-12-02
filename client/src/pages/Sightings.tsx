@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
+import { Link } from 'react-router-dom';
+import { api, errorMessage } from '../api/client';
 import type { Paged, Sighting, VerificationStatus } from '../api/types';
 import { Modal } from '../components/Modal';
 import { SightingForm } from '../components/SightingForm';
@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { fmtDateTime, timeAgo } from '../lib/format';
 import { useApi, useDebounced } from '../lib/useApi';
+import { useQueryParams } from '../lib/useQueryParams';
 
 type SightingsResponse = Paged<Sighting> & { statusCounts: Partial<Record<VerificationStatus, number>> };
 
@@ -22,30 +23,23 @@ const TABS: { key: '' | VerificationStatus; label: string }[] = [
 export function SightingsPage() {
   const { user, isAdmin } = useAuth();
   const { toast, confirm } = useUi();
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useQueryParams();
   const status = (params.get('status') ?? '') as '' | VerificationStatus;
   const page = Number(params.get('page') ?? 1);
   const posterId = params.get('posterId') ?? '';
   const mine = params.get('mine') === '1';
   const [search, setSearch] = useState('');
   const q = useDebounced(search);
-  const [formOpen, setFormOpen] = useState(params.get('report') === '1');
+  const [openedViaReportLink] = useState(params.get('report') === '1');
+  const [formOpen, setFormOpen] = useState(openedViaReportLink);
   const [editing, setEditing] = useState<Sighting | null>(null);
   const [rejecting, setRejecting] = useState<Sighting | null>(null);
   const [rejectNote, setRejectNote] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
 
-  const update = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) (v ? next.set(k, v) : next.delete(k));
-    if (!('page' in patch)) next.delete('page');
-    setParams(next, { replace: true });
-  };
-
   useEffect(() => {
-    if (params.get('report') === '1') update({ report: '' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (openedViaReportLink) update({ report: '' });
+  }, [openedViaReportLink, update]);
 
   const { data, error, loading, reload } = useApi(
     () =>
@@ -67,7 +61,7 @@ export function SightingsPage() {
       toast(next === 'VERIFIED' ? `Verified! ${s.reporter?.displayName} earns 20 points 💰` : next === 'REJECTED' ? 'Sighting rejected' : 'Sighting reset to pending');
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Review failed', 'error');
+      toast(errorMessage(e, 'Review failed'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -86,7 +80,7 @@ export function SightingsPage() {
       toast('Sighting deleted');
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Delete failed', 'error');
+      toast(errorMessage(e, 'Delete failed'), 'error');
     }
   };
 

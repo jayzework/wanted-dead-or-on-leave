@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
+import { ApiError, api, errorMessage } from '../api/client';
 import type { Paged, Role, User } from '../api/types';
 import { Modal } from '../components/Modal';
 import { Avatar, ErrorState, Field, Loading, PageHeader, Pagination, RoleBadge, Spinner } from '../components/ui';
@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { fmtNumber, timeAgo } from '../lib/format';
 import { useApi, useDebounced } from '../lib/useApi';
+import { VALIDATION_MESSAGES, isValidEmail, isValidPassword, isValidUsername } from '../lib/validation';
 
 interface FormState {
   username: string;
@@ -42,11 +43,11 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!/^[a-z0-9_.-]{3,32}$/i.test(f.username)) errs.username = '3–32 letters, numbers, dot, dash or underscore';
-    if (!/^\S+@\S+\.\S+$/.test(f.email)) errs.email = 'Enter a valid email';
+    if (!isValidUsername(f.username)) errs.username = VALIDATION_MESSAGES.username;
+    if (!isValidEmail(f.email)) errs.email = VALIDATION_MESSAGES.email;
     if (!f.displayName.trim()) errs.displayName = 'Display name is required';
     if (!editing || f.password) {
-      if (f.password.length < 8 || !/[A-Za-z]/.test(f.password) || !/\d/.test(f.password)) errs.password = 'At least 8 characters with a letter and a number';
+      if (!isValidPassword(f.password)) errs.password = VALIDATION_MESSAGES.password;
     }
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -60,7 +61,7 @@ function UserFormModal({ open, editing, onClose, onSaved }: { open: boolean; edi
       onSaved();
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors) setErrors(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v?.[0]])));
-      toast(err instanceof ApiError ? err.message : 'Save failed', 'error');
+      toast(errorMessage(err, 'Save failed'), 'error');
     } finally {
       setSaving(false);
     }
@@ -135,7 +136,7 @@ export function UsersPage() {
       toast(deactivating ? 'Account deactivated' : 'Account reactivated');
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Update failed', 'error');
+      toast(errorMessage(e, 'Update failed'), 'error');
     }
   };
 

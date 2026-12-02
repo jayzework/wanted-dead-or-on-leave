@@ -17,7 +17,7 @@ import { ActivityFeed } from '../components/ActivityFeed';
 import { PosterCard } from '../components/PosterCard';
 import { Avatar, ErrorState, Loading, PageHeader, PosterStatusBadge, StatCard, SuspectSketch, ThreatMeter, VerificationBadge } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { POSTER_STATUS, fmtNumber, timeAgo } from '../lib/format';
+import { POSTER_STATUS, firstName, fmtNumber, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
 
 interface DashboardData {
@@ -93,7 +93,7 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-in space-y-8">
       <PageHeader
-        title={`Howdy, ${user?.displayName.split(' ')[0].replace(/[“”]/g, '')}`}
+        title={`Howdy, ${firstName(user?.displayName ?? '')}`}
         subtitle="Here’s what’s been happening around the office."
         actions={
           <>

@@ -5,7 +5,7 @@ import type { Investigation, InvestigationStatus, Paged, PublicUser } from '../a
 import { InvestigationForm } from '../components/InvestigationForm';
 import { Avatar, ErrorState, Loading, PageHeader } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { INVESTIGATION, timeAgo } from '../lib/format';
+import { INVESTIGATION, firstName, timeAgo } from '../lib/format';
 import { useApi, useDebounced } from '../lib/useApi';
 
 const COLUMNS: InvestigationStatus[] = ['OPEN', 'UNDER_INVESTIGATION', 'SOLVED', 'CLOSED'];
@@ -84,7 +84,7 @@ export function InvestigationsPage() {
                       <div className="mt-3 flex items-center justify-between text-xs text-ink-soft">
                         <span className="flex items-center gap-1.5">
                           <Avatar user={inv.investigator} size={20} ring={false} />
-                          {inv.investigator?.displayName.split(' ')[0] ?? 'Unassigned'}
+                          {inv.investigator ? firstName(inv.investigator.displayName) : 'Unassigned'}
                         </span>
                         <span>
                           📝 {inv._count?.notes ?? 0} · {timeAgo(inv.updatedAt)}

@@ -1,3 +1,5 @@
+// These enums are hand-copied from server/prisma/schema.prisma, which is the source of truth.
+// Keep them in sync when the schema changes.
 export type Role = 'ADMIN' | 'MEMBER';
 export type PosterStatus = 'WANTED' | 'MISSING' | 'LOCATED' | 'CAPTURED' | 'CASE_CLOSED';
 export type ThreatLevel =

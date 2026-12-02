@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ApiError } from '../api/client';
+import { errorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { Spinner } from '../components/ui';
@@ -26,7 +26,7 @@ export function LoginPage() {
       toast('Welcome back to the sheriff’s office, partner! 🤠');
       navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Login failed');
+      setError(errorMessage(err, 'Login failed'));
     } finally {
       setBusy(false);
     }

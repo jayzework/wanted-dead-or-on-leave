@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { ApiError, api, toFormData } from '../api/client';
+import { api, errorMessage, toFormData } from '../api/client';
 import type { ActivityLog, Achievement, BountyTransaction, Paged, User, UserStats } from '../api/types';
 import { ActivityFeed } from '../components/ActivityFeed';
 import { ImagePicker } from '../components/ImagePicker';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { BOUNTY_REASON, fmtDate, fmtNumber, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { VALIDATION_MESSAGES, isValidPassword } from '../lib/validation';
 
 interface ProfileData {
   user: User;
@@ -190,7 +191,7 @@ function EditProfileModal({ open, user, onClose, onSaved }: { open: boolean; use
       await api.patch('/users/me', toFormData({ displayName, email, bio, ...(avatar ? { avatar } : {}) }));
       onSaved();
     } catch (err) {
-      toast(err instanceof ApiError ? err.message : 'Save failed', 'error');
+      toast(errorMessage(err, 'Save failed'), 'error');
     } finally {
       setSaving(false);
     }
@@ -234,7 +235,7 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
     e.preventDefault();
     setError(null);
     if (next !== confirmPw) return setError('New passwords do not match');
-    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/\d/.test(next)) return setError('At least 8 characters with a letter and a number');
+    if (!isValidPassword(next)) return setError(VALIDATION_MESSAGES.password);
     setSaving(true);
     try {
       await api.post('/users/me/password', { currentPassword: current, newPassword: next });
@@ -244,7 +245,7 @@ function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }
       setConfirmPw('');
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not change password');
+      setError(errorMessage(err, 'Could not change password'));
     } finally {
       setSaving(false);
     }

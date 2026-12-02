@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Paged, Poster } from '../api/types';
 import { PosterCard } from '../components/PosterCard';
@@ -7,10 +7,11 @@ import { EmptyState, ErrorState, Loading, PageHeader, Pagination } from '../comp
 import { useAuth } from '../context/AuthContext';
 import { POSTER_STATUS, THREAT } from '../lib/format';
 import { useApi, useDebounced } from '../lib/useApi';
+import { useQueryParams } from '../lib/useQueryParams';
 
 export function PostersPage() {
   const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const { params, update } = useQueryParams();
   const page = Number(params.get('page') ?? 1);
   const status = params.get('status') ?? '';
   const threatLevel = params.get('threat') ?? '';
@@ -19,15 +20,9 @@ export function PostersPage() {
   const [search, setSearch] = useState(params.get('q') ?? '');
   const q = useDebounced(search);
 
-  const update = (patch: Record<string, string>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) (v ? next.set(k, v) : next.delete(k));
-    if (!('page' in patch)) next.delete('page');
-    setParams(next, { replace: true });
-  };
-
   useEffect(() => {
     if ((params.get('q') ?? '') !== q) update({ q });
+    // Only sync when the debounced search changes, not on every URL change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 

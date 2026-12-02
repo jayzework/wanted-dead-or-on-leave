@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, toFormData } from '../api/client';
+import { api, errorMessage, toFormData } from '../api/client';
 import type { PosterDetail, PosterStatus } from '../api/types';
 import { Avatar, ErrorState, InvestigationBadge, Loading, PosterStatusBadge, SuspectSketch, ThreatMeter, VerificationBadge } from '../components/ui';
 import { SightingForm } from '../components/SightingForm';
@@ -42,7 +42,7 @@ export function PosterDetailPage() {
       toast(`“${p.alias}” is now ${POSTER_STATUS[status].label}`);
       reload();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Update failed', 'error');
+      toast(errorMessage(e, 'Update failed'), 'error');
     } finally {
       setBusy(false);
     }
@@ -66,7 +66,7 @@ export function PosterDetailPage() {
       toast('Poster torn down');
       navigate('/posters');
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Delete failed', 'error');
+      toast(errorMessage(e, 'Delete failed'), 'error');
     }
   };
 

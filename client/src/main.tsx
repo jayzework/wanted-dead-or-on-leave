@@ -6,6 +6,7 @@ import '@fontsource/special-elite';
 import '@fontsource-variable/inter';
 import './index.css';
 import { App } from './App';
+import { RouteAnnouncer } from './components/RouteAnnouncer';
 import { AuthProvider } from './context/AuthContext';
 import { UiProvider } from './context/UiContext';
 
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <AuthProvider>
         <UiProvider>
+          <RouteAnnouncer />
           <App />
         </UiProvider>
       </AuthProvider>

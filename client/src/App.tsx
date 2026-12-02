@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
+import { useDocumentTitle } from './lib/useDocumentTitle';
 import { LoginPage } from './pages/Login';
 import { DashboardPage } from './pages/Dashboard';
 import { PostersPage } from './pages/Posters';
@@ -32,6 +33,7 @@ function RequireAdmin({ children }: { children: ReactNode }) {
 }
 
 function Forbidden() {
+  useDocumentTitle('Sheriffs Only');
   return (
     <div className="card mx-auto mt-10 max-w-md p-10 text-center">
       <div className="text-5xl">🚫</div>
@@ -45,6 +47,7 @@ function Forbidden() {
 }
 
 function NotFound() {
+  useDocumentTitle('Page not found');
   return (
     <div className="card mx-auto mt-10 max-w-md p-10 text-center">
       <div className="text-5xl">🌵</div>

@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { POSTER_STATUS, fmtDateTime, fmtNumber, timeAgo } from '../lib/format';
 import { useApi } from '../lib/useApi';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function PosterDetailPage() {
   const { id } = useParams();
@@ -19,6 +20,7 @@ export function PosterDetailPage() {
   const [opening, setOpening] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data, error, loading, reload } = useApi(() => api.get<{ poster: PosterDetail }>(`/posters/${id}`), [id]);
+  useDocumentTitle(data ? `“${data.poster.alias}”` : 'Wanted Poster');
 
   if (loading && !data) return <Loading />;
   if (error || !data) return <ErrorState message={error ?? 'Not found'} onRetry={reload} />;

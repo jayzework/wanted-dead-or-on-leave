@@ -11,8 +11,8 @@ const NAV = [
   { to: '/investigations', label: 'Investigations', icon: '🔎' },
   { to: '/leaderboard', label: 'Leaderboard', icon: '🏆' },
   { to: '/users', label: 'Users', icon: '🤠', admin: true, end: true },
-  { to: '/users/new', label: 'Register User', icon: '➕', admin: true },
-  { to: '/activity', label: 'Activity Logs', icon: '📒' },
+  { to: '/users/new', label: 'Register Deputy', icon: '➕', admin: true },
+  { to: '/activity', label: 'Activity Log', icon: '📒' },
   { to: '/me', label: 'My Profile', icon: '🪪' },
 ];
 
@@ -66,6 +66,9 @@ export function Layout() {
             {n.label}
           </NavLink>
         ))}
+      </nav>
+
+      <div className="px-3 pt-2">
         <button
           onClick={doLogout}
           className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-parchment-200/80 transition hover:bg-saddle-800 hover:text-rust-500"
@@ -75,7 +78,7 @@ export function Layout() {
           </span>
           Logout
         </button>
-      </nav>
+      </div>
 
       {user && (
         <div className="m-3 flex items-center gap-3 rounded-xl border border-saddle-700 bg-saddle-850 p-3">
@@ -94,6 +97,16 @@ export function Layout() {
 
   return (
     <div className="min-h-screen lg:pl-64">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-gold-500 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink focus:shadow-lg"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-saddle-700/80 bg-saddle-950/95 lg:block">{sidebar}</aside>
 
@@ -104,7 +117,15 @@ export function Layout() {
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        <span className="heading-western text-gold-300">⭐ WANTED</span>
+        <div className="flex items-center gap-2 leading-tight">
+          <span className="text-lg" aria-hidden>
+            ⭐
+          </span>
+          <div>
+            <div className="heading-western text-gold-300">WANTED</div>
+            <div className="font-type text-[10px] uppercase tracking-[0.2em] text-parchment-300">Dead or On Leave</div>
+          </div>
+        </div>
         {user ? <Avatar user={user} size={32} /> : <span />}
       </header>
       {open && (
@@ -114,7 +135,7 @@ export function Layout() {
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <Outlet />
       </main>
     </div>

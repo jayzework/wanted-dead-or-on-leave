@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useUi } from '../context/UiContext';
 import { Spinner } from '../components/ui';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -14,6 +15,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  useDocumentTitle('Log in');
 
   if (user) return <Navigate to="/" replace />;
 
@@ -33,7 +35,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+    <main id="main" tabIndex={-1} className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
       {/* scattered decorative posters */}
       <div className="pointer-events-none absolute inset-0 hidden opacity-20 md:block" aria-hidden>
         {[
@@ -55,12 +57,12 @@ export function LoginPage() {
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gold-500 text-5xl shadow-[0_0_40px_rgb(214_170_79/0.4)] ring-4 ring-gold-300/50">
             ⭐
           </div>
-          <h1 className="heading-western mt-4 text-4xl text-gold-300 drop-shadow-lg">WANTED</h1>
+          <div className="heading-western mt-4 text-4xl text-gold-300 drop-shadow-lg">WANTED</div>
           <p className="font-type text-sm uppercase tracking-[0.35em] text-parchment-300">Dead or On Leave</p>
         </div>
 
         <form onSubmit={submit} className="card p-8" noValidate>
-          <h2 className="heading-western text-center text-xl text-ink">Show your badge, stranger</h2>
+          <h1 className="heading-western text-center text-xl text-ink">Show your badge, stranger</h1>
           <p className="mt-1 text-center text-sm text-ink-soft">Sign in to the sheriff’s office.</p>
 
           {error && (
@@ -114,6 +116,6 @@ export function LoginPage() {
           All characters and accusations are fictional. No deputies were harmed.
         </p>
       </div>
-    </div>
+    </main>
   );
 }

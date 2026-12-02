@@ -16,7 +16,7 @@ import {
 } from '../lib/http.js';
 import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin, requireRole } from '../middleware/auth.js';
-import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
+import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, revokeBounty } from '../services/bounty.js';
 
@@ -116,11 +116,11 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     if (existing.reporterId !== me.id) throw forbidden('You can only edit your own sightings');
     if (existing.status !== 'PENDING') throw forbidden('Sightings can only be edited while pending review');
   }
-  const newPhoto = publicUrlFor(req.file);
+  const photo = photoPatch(req.file, removePhoto);
   const sighting = await prisma.$transaction(async (tx) => {
     const s = await tx.sighting.update({
       where: { id },
-      data: { ...data, ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}) },
+      data: { ...data, ...photo },
       include,
     });
     await logActivity(tx, {
@@ -132,7 +132,7 @@ sightingsRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     });
     return s;
   });
-  if (newPhoto || removePhoto === 'true') await removeUpload(existing.photoUrl);
+  if (photo.photoUrl !== undefined) await removeUpload(existing.photoUrl);
   res.json({ sighting });
 });
 

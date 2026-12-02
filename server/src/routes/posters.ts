@@ -14,7 +14,7 @@ import {
 } from '../lib/http.js';
 import { compact, containsAny, paged } from '../lib/prismaHelpers.js';
 import { isAdmin } from '../middleware/auth.js';
-import { imageUpload, publicUrlFor, removeUpload } from '../middleware/upload.js';
+import { imageUpload, photoPatch, publicUrlFor, removeUpload } from '../middleware/upload.js';
 import { logActivity } from '../services/activity.js';
 import { awardBounty, awardCaptureBounties, revokeBounty } from '../services/bounty.js';
 
@@ -161,7 +161,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     throw forbidden('Only the poster’s creator or an administrator can edit it');
   }
 
-  const newPhoto = publicUrlFor(req.file);
+  const photo = photoPatch(req.file, removePhoto);
   const statusChanged = data.status && data.status !== existing.status;
 
   const poster = await prisma.$transaction(async (tx) => {
@@ -169,7 +169,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
       where: { id },
       data: {
         ...data,
-        ...(newPhoto ? { photoUrl: newPhoto } : removePhoto === 'true' ? { photoUrl: null } : {}),
+        ...photo,
         ...(statusChanged && data.status === 'CAPTURED' ? { capturedAt: new Date() } : {}),
       },
       include: listInclude,
@@ -198,7 +198,7 @@ postersRouter.patch('/:id', imageUpload('photo'), async (req, res) => {
     return p;
   });
 
-  if (newPhoto || removePhoto === 'true') await removeUpload(existing.photoUrl);
+  if (photo.photoUrl !== undefined) await removeUpload(existing.photoUrl);
   res.json({ poster });
 });
 
